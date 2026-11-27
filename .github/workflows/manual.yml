@@ -1,0 +1,25 @@
+name: build-android
+on:
+  workflow_dispatch:
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q xiaohan_duoyun.zip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - working-directory: xiaohan_duoyun
+        run: |
+          flutter create --platforms=android --project-name xiaohan_duoyun .
+          flutter pub get
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xiaohan-duoyun-android
+          path: xiaohan_duoyun/build/app/outputs/flutter-apk/app-release.apk
