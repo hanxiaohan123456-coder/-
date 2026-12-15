@@ -37,7 +37,8 @@ void main() {
       expect(c.publishers.map((p) => p.name), ['甲出版社', '乙出版社']);
       expect(c.gradesOf('p1').map((g) => g.label), ['小学三年级']);
       expect(c.volumesOf('p1', 'g1').map((v) => v.label), ['上册', '下册']);
-      expect(c.unitsOf('p1', 'g1', 'v1').map((u) => u.label), ['Unit 1', 'Unit 2']);
+      expect(c.unitsOf('p1', 'g1', 'v1').map((u) => u.label),
+          ['Unit 1', 'Unit 2']);
       expect(c.unitsOf('p1', 'g1', 'v2').map((u) => u.label), ['全书']);
       expect(c.unitById('u1')!.words, ['apple', 'book']);
     });
@@ -99,8 +100,18 @@ void main() {
             'id': 'c1',
             'name': '中考',
             'books': [
-              {'id': 'b1_1', 'title': '中考词汇', 'count': 3, 'words': encode([0, 1, 3])},
-              {'id': 'b1_2', 'title': '中考短语', 'count': 2, 'words': encode([1, 2])},
+              {
+                'id': 'b1_1',
+                'title': '中考词汇',
+                'count': 3,
+                'words': encode([0, 1, 3])
+              },
+              {
+                'id': 'b1_2',
+                'title': '中考短语',
+                'count': 2,
+                'words': encode([1, 2])
+              },
             ],
           },
         ],
@@ -118,7 +129,8 @@ void main() {
   group('真实教材库', () {
     test('生成的 textbooks.json 结构正确且可查询', () {
       final file = File('assets/textbooks.json');
-      expect(file.existsSync(), isTrue, reason: '请先运行 tools/import_textbooks.py');
+      expect(file.existsSync(), isTrue,
+          reason: '请先运行 tools/import_textbooks.py');
       final c = TextbookCatalog.parse(file.readAsStringSync());
 
       // 两套词库都在：kksy-s 的 20 个出版社 + PEP
@@ -152,8 +164,7 @@ void main() {
       final books = c.categories.expand((x) => x.books).toList();
       expect(books.length, greaterThanOrEqualTo(600));
       expect(c.vocab.length, greaterThan(80000));
-      expect(c.vocab.map((w) => w.toLowerCase()).toSet().length,
-          c.vocab.length,
+      expect(c.vocab.map((w) => w.toLowerCase()).toSet().length, c.vocab.length,
           reason: '词表必须按单词去重');
       final first = books.first;
       final names = c.bookWords(first);

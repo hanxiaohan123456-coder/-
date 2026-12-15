@@ -1,7 +1,7 @@
 name: english_learner
 description: 晓寒词典 — 小学到大学英语单词与短语
 publish_to: 'none'
-version: 0.5.0+5
+version: 0.6.0+6
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -17,11 +17,15 @@ dependencies:
   record: ^7.2.0
   audioplayers: ^6.8.1
   speech_to_text: ^7.5.0
+  shared_preferences: ^2.5.3
+  path_provider: ^2.1.5
+  crypto: ^3.0.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.3.4+4
 
 flutter:
   uses-material-design: true
@@ -29,9 +33,13 @@ flutter:
     - assets/words.db
     - assets/textbooks.json
     - assets/materials.json
+    - assets/backgrounds/default_background.png
 
 # path_provider_android 2.3.x 通过 jni 编译原生 CMake，在 Windows 构建时
 # 会因 CMake 模型 JSON 里的路径转义报 MalformedJsonException；固定到 2.2.x
 # （纯 Kotlin 实现）以保证本机与 CI 都能构建。功能不受影响。
 dependency_overrides:
   path_provider_android: 2.2.23
+  # 2.5.x 在 Windows 下经 jni/CMake 构建会触发同样的路径转义问题；
+  # 2.4.20 为纯 Kotlin 实现，设置存储接口不受影响。
+  shared_preferences_android: 2.4.20

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'db.dart';
 import 'materials_models.dart';
 import 'pages.dart';
+import 'pronounceable_text.dart';
 import 'tts.dart';
 
 class MaterialsHomePage extends StatefulWidget {
@@ -48,7 +49,7 @@ class _MaterialsHomePageState extends State<MaterialsHomePage> {
                       for (final volume in library.volumesForGrade(grade))
                         ListTile(
                           leading: const Icon(Icons.menu_book_outlined),
-                          title: Text(volume.label),
+                          title: PronounceableText(volume.label),
                           subtitle: Text(
                             '${volume.lessons.length} 课时 · '
                             '${volume.lessons.fold<int>(0, (n, l) => n + l.articles.length)} 篇课文',
@@ -114,7 +115,7 @@ class MaterialVolumePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(volume.label)),
+        appBar: AppBar(title: PronounceableText(volume.label)),
         body: ListView(
           padding: const EdgeInsets.all(12),
           children: [
@@ -122,7 +123,7 @@ class MaterialVolumePage extends StatelessWidget {
               Card(
                 child: ListTile(
                   leading: CircleAvatar(child: Text('${index + 1}')),
-                  title: Text(volume.lessons[index].label),
+                  title: PronounceableText(volume.lessons[index].label),
                   subtitle: Text(
                     '${volume.lessons[index].articles.length} 篇课文 · '
                     '${volume.lessons[index].questions.length} 道阅读练习 · '
@@ -162,7 +163,7 @@ class MaterialLessonPage extends StatelessWidget {
         length: 4,
         child: Scaffold(
           appBar: AppBar(
-            title: Text(lesson.label,
+            title: PronounceableText(lesson.label,
                 maxLines: 2, overflow: TextOverflow.ellipsis),
             bottom: const TabBar(isScrollable: true, tabs: [
               Tab(icon: Icon(Icons.article_outlined), text: '课文'),
@@ -192,21 +193,23 @@ class _ReadingTab extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          const _Hint('点英文中的任意单词可查内置词典并听发音；中文和讲解可长按选择复制。'),
+          const _Hint('点喇叭或长按英文可读整句，点句中的任意单词可查词典并听发音；中文和讲解可长按选择复制。'),
           for (var index = 0; index < lesson.articles.length; index++)
             Card(
               child: ExpansionTile(
                 initiallyExpanded: index == 0,
-                title: Text(lesson.articles[index].title),
+                title: PronounceableText(lesson.articles[index].title),
                 subtitle: lesson.articles[index].theme.isEmpty
                     ? null
-                    : Text(lesson.articles[index].theme),
+                    : PronounceableText(lesson.articles[index].theme),
                 childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
                 children: [
                   if (lesson.articles[index].tag.isNotEmpty)
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Chip(label: Text(lesson.articles[index].tag)),
+                      child: Chip(
+                        label: PronounceableText(lesson.articles[index].tag),
+                      ),
                     ),
                   for (final sentence in lesson.articles[index].sentences)
                     _SentenceCard(sentence: sentence),
@@ -214,13 +217,16 @@ class _ReadingTab extends StatelessWidget {
                     if (block.text.trim().isNotEmpty)
                       ExpansionTile(
                         tilePadding: EdgeInsets.zero,
-                        title: Text(block.title,
+                        title: PronounceableText(block.title,
                             style:
                                 const TextStyle(fontWeight: FontWeight.w600)),
                         children: [
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: SelectableText(block.text),
+                            child: PronounceableText(
+                              block.text,
+                              selectable: true,
+                            ),
                           ),
                           const SizedBox(height: 8),
                         ],
@@ -252,13 +258,14 @@ class _SentenceCard extends StatelessWidget {
           _TappableEnglishText(text: sentence.en),
           if (sentence.cn.isNotEmpty) ...[
             const SizedBox(height: 5),
-            SelectableText(sentence.cn,
+            PronounceableText(sentence.cn,
+                selectable: true,
                 style: TextStyle(color: Theme.of(context).hintColor)),
           ],
           if (sentence.note.isNotEmpty) ...[
             const SizedBox(height: 7),
-            SelectableText(sentence.note,
-                style: Theme.of(context).textTheme.bodySmall),
+            PronounceableText(sentence.note,
+                selectable: true, style: Theme.of(context).textTheme.bodySmall),
           ],
         ]),
       );
@@ -289,7 +296,13 @@ class _TappableEnglishTextState extends State<_TappableEnglishText> {
       recognizer.dispose();
     }
     _recognizers.clear();
-    final spans = <InlineSpan>[];
+    final spans = <InlineSpan>[
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: SpeakIconButton(text: widget.text, dense: true),
+      ),
+      const TextSpan(text: ' '),
+    ];
     var cursor = 0;
     for (final match
         in RegExp(r"[A-Za-z][A-Za-z'’\-]*").allMatches(widget.text)) {
@@ -359,7 +372,7 @@ class _TappableEnglishTextState extends State<_TappableEnglishText> {
                 icon: const Icon(Icons.volume_up),
                 onPressed: () => Speaker.speak(word.word),
               ),
-              title: Text(word.word),
+              title: PronounceableText(word.word),
               subtitle: Text(word.firstMeaning),
               onTap: () {
                 Navigator.pop(sheetContext);
@@ -388,12 +401,7 @@ class _KeyPointsTab extends StatelessWidget {
             for (final note in lesson.vocabulary)
               Card(
                 child: ExpansionTile(
-                  leading: IconButton(
-                    tooltip: '发音',
-                    icon: const Icon(Icons.volume_up),
-                    onPressed: () => Speaker.speak(note.word),
-                  ),
-                  title: Text(note.word),
+                  title: PronounceableText(note.word),
                   subtitle: Text(
                     '${note.phonetic} ${note.pos} ${note.meaning}'.trim(),
                   ),
@@ -404,10 +412,13 @@ class _KeyPointsTab extends StatelessWidget {
                         leading: explanation.tag.isEmpty
                             ? null
                             : Chip(label: Text(explanation.tag)),
-                        title: Text(explanation.text),
+                        title: PronounceableText(explanation.text),
                       ),
                     if (note.variant.isNotEmpty)
-                      ListTile(dense: true, title: Text('词形：${note.variant}')),
+                      ListTile(
+                        dense: true,
+                        title: PronounceableText('词形：${note.variant}'),
+                      ),
                   ],
                 ),
               ),
@@ -418,11 +429,13 @@ class _KeyPointsTab extends StatelessWidget {
           for (final block in lesson.keyPoints)
             Card(
               child: ExpansionTile(
-                title: Text(block.title,
+                title: PronounceableText(block.title,
                     style: const TextStyle(fontWeight: FontWeight.w600)),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                children: [SelectableText(block.text)],
+                children: [
+                  PronounceableText(block.text, selectable: true),
+                ],
               ),
             ),
           if (lesson.writing.patterns.isNotEmpty) ...[
@@ -431,10 +444,12 @@ class _KeyPointsTab extends StatelessWidget {
               Card(
                 child: ExpansionTile(
                   title: _TappableEnglishText(text: pattern.en),
-                  subtitle: Text(pattern.cn),
+                  subtitle: PronounceableText(pattern.cn),
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                   expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                  children: [SelectableText(pattern.usage)],
+                  children: [
+                    PronounceableText(pattern.usage, selectable: true),
+                  ],
                 ),
               ),
           ],
@@ -444,7 +459,9 @@ class _KeyPointsTab extends StatelessWidget {
               Card(
                 child: ExpansionTile(
                   title: Text('${essay.label} · ${essay.titleCn}'),
-                  subtitle: Text('${essay.titleEn} · ${essay.words}'),
+                  subtitle: PronounceableText(
+                    '${essay.titleEn} · ${essay.words}',
+                  ),
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   expandedCrossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -453,17 +470,24 @@ class _KeyPointsTab extends StatelessWidget {
                       const SizedBox(height: 8),
                     ],
                     if (essay.translation.isNotEmpty) ...[
-                      SelectableText(essay.translation,
+                      PronounceableText(essay.translation,
+                          selectable: true,
                           style: TextStyle(color: Theme.of(context).hintColor)),
                       const SizedBox(height: 8),
                     ],
                     if (essay.analysis.isNotEmpty)
-                      SelectableText('亮点：${essay.analysis}'),
+                      PronounceableText(
+                        '亮点：${essay.analysis}',
+                        selectable: true,
+                      ),
                     if (essay.highlight.isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      Text(essay.highlight,
+                      PronounceableText(essay.highlight,
                           style: const TextStyle(fontWeight: FontWeight.w600)),
-                      SelectableText(essay.highlightCn),
+                      PronounceableText(
+                        essay.highlightCn,
+                        selectable: true,
+                      ),
                     ],
                   ],
                 ),
@@ -494,7 +518,10 @@ class _GrammarTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Text(current.title, style: Theme.of(context).textTheme.titleLarge),
+        PronounceableText(
+          current.title,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 6),
         const _Hint('以下按本册语法专题整理，可逐项展开；速查表适合复习时快速回看。'),
         if (current.cheatsheet.isNotEmpty) ...[
@@ -502,11 +529,13 @@ class _GrammarTab extends StatelessWidget {
           for (final cell in current.cheatsheet)
             Card(
               child: ExpansionTile(
-                title: Text(cell.title,
+                title: PronounceableText(cell.title,
                     style: const TextStyle(fontWeight: FontWeight.w600)),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                children: [SelectableText(cell.text)],
+                children: [
+                  PronounceableText(cell.text, selectable: true),
+                ],
               ),
             ),
         ],
@@ -514,11 +543,13 @@ class _GrammarTab extends StatelessWidget {
         for (final section in current.sections)
           Card(
             child: ExpansionTile(
-              title: Text(section.title,
+              title: PronounceableText(section.title,
                   style: const TextStyle(fontWeight: FontWeight.w600)),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               expandedCrossAxisAlignment: CrossAxisAlignment.start,
-              children: [SelectableText(section.text)],
+              children: [
+                PronounceableText(section.text, selectable: true),
+              ],
             ),
           ),
       ],
@@ -647,7 +678,10 @@ class _QuizCardState extends State<_QuizCard> {
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(children: [
-            Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
+            PronounceableText(
+              widget.title,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 16),
             Text('$percent 分',
                 style: Theme.of(context).textTheme.headlineMedium),
@@ -670,7 +704,7 @@ class _QuizCardState extends State<_QuizCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text(widget.title,
+              child: PronounceableText(widget.title,
                   style: Theme.of(context).textTheme.titleMedium),
             ),
             Text('${_index + 1}/${widget.questions.length}'),
@@ -681,7 +715,7 @@ class _QuizCardState extends State<_QuizCard> {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const Divider(),
-          Text(question.stem,
+          PronounceableText(question.stem,
               style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 10),
           for (var option = 0; option < question.options.length; option++)
@@ -712,7 +746,7 @@ class _QuizCardState extends State<_QuizCard> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    PronounceableText(
                       _selected == question.answer
                           ? '回答正确'
                           : '回答错误 · 正确答案：${question.answerText}',
@@ -725,7 +759,10 @@ class _QuizCardState extends State<_QuizCard> {
                     ),
                     if (question.explanation.isNotEmpty) ...[
                       const SizedBox(height: 5),
-                      SelectableText('解析：${question.explanation}'),
+                      PronounceableText(
+                        '解析：${question.explanation}',
+                        selectable: true,
+                      ),
                     ],
                   ]),
             ),
@@ -791,7 +828,7 @@ class _OptionTile extends StatelessWidget {
                   radius: 12,
                   child: Text(label, style: const TextStyle(fontSize: 12))),
               const SizedBox(width: 10),
-              Expanded(child: Text(text)),
+              Expanded(child: PronounceableText(text)),
               if (answered && correct)
                 const Icon(Icons.check_circle, color: Colors.green, size: 19),
               if (answered && selected && !correct)
@@ -811,7 +848,7 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 14, 4, 7),
-        child: Text(
+        child: PronounceableText(
           text,
           style: Theme.of(context)
               .textTheme
@@ -828,6 +865,9 @@ class _Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-        child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+        child: PronounceableText(
+          text,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       );
 }

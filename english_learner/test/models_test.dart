@@ -40,7 +40,14 @@ void main() {
 
   test('level catalogue contains the eight supplied sections', () {
     expect(levels.map((level) => level.key), [
-      'primary', 'zk', 'gk', 'cet4', 'cet6', 'ky', 'toefl', 'ielts',
+      'primary',
+      'zk',
+      'gk',
+      'cet4',
+      'cet6',
+      'ky',
+      'toefl',
+      'ielts',
     ]);
   });
 }

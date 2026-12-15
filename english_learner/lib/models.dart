@@ -15,8 +15,15 @@ const levels = [
 ];
 
 const tagLabels = {
-  'primary': '小学', 'zk': '初中', 'gk': '高中', 'cet4': '四级',
-  'cet6': '六级', 'ky': '考研', 'toefl': '托福', 'ielts': '雅思', 'gre': 'GRE',
+  'primary': '小学',
+  'zk': '初中',
+  'gk': '高中',
+  'cet4': '四级',
+  'cet6': '六级',
+  'ky': '考研',
+  'toefl': '托福',
+  'ielts': '雅思',
+  'gre': 'GRE',
 };
 
 class Word {
@@ -88,7 +95,8 @@ class UserWord {
     String? definition,
     String? source,
     bool? needTranslate,
-  }) => UserWord(
+  }) =>
+      UserWord(
         word: word,
         phonetic: phonetic ?? this.phonetic,
         translation: translation ?? this.translation,
@@ -118,13 +126,21 @@ class Note {
 
 String formatExchange(String ex) {
   const m = {
-    'p': '过去式', 'd': '过去分词', 'i': '现在分词', '3': '第三人称单数',
-    'r': '比较级', 't': '最高级', 's': '复数', '0': '原形',
+    'p': '过去式',
+    'd': '过去分词',
+    'i': '现在分词',
+    '3': '第三人称单数',
+    'r': '比较级',
+    't': '最高级',
+    's': '复数',
+    '0': '原形',
   };
   final out = <String>[];
   for (final part in ex.split('/')) {
     final kv = part.split(':');
-    if (kv.length == 2 && m.containsKey(kv[0])) out.add('${m[kv[0]]}: ${kv[1]}');
+    if (kv.length == 2 && m.containsKey(kv[0])) {
+      out.add('${m[kv[0]]}: ${kv[1]}');
+    }
   }
   return out.join('   ');
 }

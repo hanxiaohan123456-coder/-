@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'book_library_page.dart';
 import 'db.dart';
+import 'favorite_store.dart';
 import 'games/games_page.dart';
 import 'materials_page.dart';
 import 'models.dart';
+import 'pronounceable_text.dart';
+import 'settings_page.dart';
 import 'shadowing_page.dart';
 import 'textbook_catalog.dart';
 import 'tts.dart';
@@ -14,7 +17,19 @@ class HomePage extends StatelessWidget {
   const HomePage({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('晓寒词典')),
+        appBar: AppBar(
+          title: const Text('晓寒词典'),
+          actions: [
+            IconButton(
+              tooltip: '设置',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsPage()),
+              ),
+            ),
+          ],
+        ),
         body: ListView(children: [
           ListTile(
             leading: const Icon(Icons.school_outlined),
@@ -48,8 +63,10 @@ class HomePage extends StatelessWidget {
             onTap: () async {
               final words = await AppDb.wordsByLevel('primary', limit: 20);
               if (!context.mounted) return;
-              Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => ShadowingPage(words: words)));
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => ShadowingPage(words: words)));
             },
           ),
           const Divider(height: 1),
@@ -93,17 +110,24 @@ class _TextbookPageState extends State<TextbookPage> {
     _future = TextbookCatalog.load();
   }
 
-  List<DropdownMenuItem<String>> _items(Iterable<String> ids, Iterable<String> labels) => [
+  List<DropdownMenuItem<String>> _items(
+          Iterable<String> ids, Iterable<String> labels) =>
+      [
         for (var i = 0; i < ids.length; i++)
-          DropdownMenuItem(value: ids.elementAt(i), child: Text(labels.elementAt(i))),
+          DropdownMenuItem(
+            value: ids.elementAt(i),
+            child: PronounceableText(labels.elementAt(i), dense: true),
+          ),
       ];
 
-  Widget _dropdown(String label, String? value, List<DropdownMenuItem<String>> items,
-      void Function(String?) onChanged) {
+  Widget _dropdown(String label, String? value,
+      List<DropdownMenuItem<String>> items, void Function(String?) onChanged) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Row(children: [
-        SizedBox(width: 56, child: Text(label, style: const TextStyle(color: Colors.grey))),
+        SizedBox(
+            width: 56,
+            child: Text(label, style: const TextStyle(color: Colors.grey))),
         Expanded(
           child: DropdownButtonFormField<String>(
             isExpanded: true,
@@ -131,7 +155,9 @@ class _TextbookPageState extends State<TextbookPage> {
                     textAlign: TextAlign.center),
               ));
             }
-            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            if (!snap.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
             final cat = snap.data!;
             if (cat.publishers.isEmpty) {
               return const Center(child: Text('暂无教材数据，请回到分级词库查看。'));
@@ -141,44 +167,60 @@ class _TextbookPageState extends State<TextbookPage> {
             if (_grade == null || grades.every((g) => g.id != _grade)) {
               _grade = grades.isEmpty ? null : grades.first.id;
             }
-            final vols = _grade == null ? <TextbookVolume>[] : cat.volumesOf(_pub!, _grade!);
+            final vols = _grade == null
+                ? <TextbookVolume>[]
+                : cat.volumesOf(_pub!, _grade!);
             if (_vol == null || vols.every((v) => v.id != _vol)) {
               _vol = vols.isEmpty ? null : vols.first.id;
             }
-            final units = _vol == null ? <TextbookUnit>[] : cat.unitsOf(_pub!, _grade!, _vol!);
+            final units = _vol == null
+                ? <TextbookUnit>[]
+                : cat.unitsOf(_pub!, _grade!, _vol!);
 
             return ListView(children: [
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Text('选择教材', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                child: Text('选择教材',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               ),
-              _dropdown('出版社', _pub,
-                  _items(cat.publishers.map((p) => p.id), cat.publishers.map((p) => p.name)),
+              _dropdown(
+                  '出版社',
+                  _pub,
+                  _items(cat.publishers.map((p) => p.id),
+                      cat.publishers.map((p) => p.name)),
                   (v) => setState(() {
                         _pub = v;
                         _grade = null;
                         _vol = null;
                       })),
-              _dropdown('年级', _grade,
+              _dropdown(
+                  '年级',
+                  _grade,
                   _items(grades.map((g) => g.id), grades.map((g) => g.label)),
                   (v) => setState(() {
                         _grade = v;
                         _vol = null;
                       })),
-              _dropdown('册', _vol, _items(vols.map((v) => v.id), vols.map((v) => v.label)),
+              _dropdown(
+                  '册',
+                  _vol,
+                  _items(vols.map((v) => v.id), vols.map((v) => v.label)),
                   (v) => setState(() => _vol = v)),
               const Padding(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Text('单元', style: TextStyle(fontWeight: FontWeight.bold)),
+                child:
+                    Text('单元', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
               if (units.isEmpty)
                 const Padding(
                     padding: EdgeInsets.all(16),
-                    child: Text('该册暂无单元数据', style: TextStyle(color: Colors.grey))),
+                    child:
+                        Text('该册暂无单元数据', style: TextStyle(color: Colors.grey))),
               for (final u in units)
                 ListTile(
                   leading: const Icon(Icons.bookmark_border),
-                  title: Text(u.label),
+                  title: PronounceableText(u.label),
                   subtitle: Text('${u.words.length} 词'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(
@@ -186,7 +228,8 @@ class _TextbookPageState extends State<TextbookPage> {
                       MaterialPageRoute(
                           builder: (_) => UnitWordListPage(
                                 unit: u,
-                                title: '${cat.publishers.firstWhere((p) => p.id == _pub).name} · '
+                                title:
+                                    '${cat.publishers.firstWhere((p) => p.id == _pub).name} · '
                                     '${grades.firstWhere((g) => g.id == _grade).label} · '
                                     '${vols.firstWhere((v) => v.id == _vol).label} · ${u.label}',
                               ))),
@@ -228,14 +271,18 @@ class _UnitWordListPageState extends State<UnitWordListPage> {
     if (q.isEmpty) return _all;
     return _all
         .where((w) =>
-            w.word.toLowerCase().contains(q) || w.translation.toLowerCase().contains(q))
+            w.word.toLowerCase().contains(q) ||
+            w.translation.toLowerCase().contains(q))
         .toList();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: Text(widget.title, style: const TextStyle(fontSize: 16)),
+          title: PronounceableText(
+            widget.title,
+            style: const TextStyle(fontSize: 16),
+          ),
           actions: [
             IconButton(
               icon: const Icon(Icons.mic_none_outlined),
@@ -352,7 +399,9 @@ class PhraseListPage extends StatelessWidget {
         body: FutureBuilder<List<Phrase>>(
           future: AppDb.phrases(),
           builder: (c, s) {
-            if (!s.hasData) return const Center(child: CircularProgressIndicator());
+            if (!s.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
             return ListView(children: [for (final p in s.data!) PhraseTile(p)]);
           },
         ),
@@ -376,7 +425,8 @@ class _SearchPageState extends State<SearchPage> {
     _lastQuery = q;
     final w = await AppDb.searchWords(q);
     final u = await AppDb.searchUserWords(q);
-    final p = q.trim().isEmpty ? <Phrase>[] : await AppDb.phrases(q: q, limit: 30);
+    final p =
+        q.trim().isEmpty ? <Phrase>[] : await AppDb.phrases(q: q, limit: 30);
     if (!mounted) return;
     setState(() {
       _words = w;
@@ -398,47 +448,464 @@ class _SearchPageState extends State<SearchPage> {
           if (_words.isNotEmpty)
             const Padding(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Text('内置词库', style: TextStyle(fontWeight: FontWeight.bold))),
+                child: Text('内置词库',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
           for (final w in _words) WordTile(w),
           if (_userWords.isNotEmpty)
             const Padding(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Text('我的词库', style: TextStyle(fontWeight: FontWeight.bold))),
+                child: Text('我的词库',
+                    style: TextStyle(fontWeight: FontWeight.bold))),
           for (final w in _userWords)
             UserWordTile(w, onChanged: () => _search(_lastQuery)),
           if (_phrases.isNotEmpty)
             const Padding(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Text('短语', style: TextStyle(fontWeight: FontWeight.bold))),
+                child:
+                    Text('短语', style: TextStyle(fontWeight: FontWeight.bold))),
           for (final p in _phrases) PhraseTile(p),
         ]),
       );
 }
 
 // ======================= 收藏 =======================
-class FavoritesPage extends StatelessWidget {
+class FavoritesPage extends StatefulWidget {
   const FavoritesPage({super.key});
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('收藏')),
-        body: ValueListenableBuilder<int>(
-          valueListenable: AppDb.favVersion,
-          builder: (c, _, __) => FutureBuilder<List<dynamic>>(
-            future: Future.wait([AppDb.favoriteWords(), AppDb.favoritePhrases()]),
-            builder: (c, s) {
-              if (!s.hasData) return const Center(child: CircularProgressIndicator());
-              final words = s.data![0] as List<Word>;
-              final phrases = s.data![1] as List<Phrase>;
-              if (words.isEmpty && phrases.isEmpty) {
-                return const Center(child: Text('还没有收藏'));
-              }
-              return ListView(children: [
-                for (final w in words) WordTile(w),
-                for (final p in phrases) PhraseTile(p),
-              ]);
-            },
+  State<FavoritesPage> createState() => _FavoritesPageState();
+}
+
+class _FavoritesPageState extends State<FavoritesPage> {
+  int? _folderId;
+  List<FavoriteFolder> _folders = [];
+  List<FavoriteRecord> _records = [];
+  final Map<String, Word> _words = {};
+  final Map<String, Phrase> _phrases = {};
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    AppDb.favVersion.addListener(_reload);
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    AppDb.favVersion.removeListener(_reload);
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    final folders = await AppDb.favoriteFolders();
+    if (_folderId != null && !folders.any((folder) => folder.id == _folderId)) {
+      _folderId = null;
+    }
+    final records = await AppDb.favoriteRecords(_folderId);
+    final allWords = await AppDb.favoriteWords();
+    final allPhrases = await AppDb.favoritePhrases();
+    if (!mounted) return;
+    setState(() {
+      _folders = folders;
+      _records = records;
+      _words
+        ..clear()
+        ..addEntries(
+          allWords.map((word) => MapEntry(word.word.toLowerCase(), word)),
+        );
+      _phrases
+        ..clear()
+        ..addEntries(
+          allPhrases.map((phrase) => MapEntry(phrase.phrase, phrase)),
+        );
+      _loading = false;
+    });
+  }
+
+  void _goFolder(int? id) {
+    setState(() {
+      _folderId = id;
+      _loading = true;
+    });
+    _reload();
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _createFolder() async {
+    final name = await _askFolderName(title: '新建文件夹');
+    if (name == null) return;
+    try {
+      await AppDb.createFavoriteFolder(name, parentId: _folderId);
+      _toast('已新建文件夹“$name”');
+    } catch (e) {
+      _toast(_cleanError(e));
+    }
+  }
+
+  Future<void> _renameFolder(FavoriteFolder folder) async {
+    final name = await _askFolderName(title: '重命名文件夹', initial: folder.name);
+    if (name == null || name == folder.name) return;
+    try {
+      await AppDb.renameFavoriteFolder(folder.id, name);
+      _toast('已重命名为“$name”');
+    } catch (e) {
+      _toast(_cleanError(e));
+    }
+  }
+
+  Future<void> _deleteFolder(FavoriteFolder folder) async {
+    final descendantIds = <int>{folder.id};
+    final nodes = flattenFavoriteFolders(_folders, parentId: folder.id);
+    descendantIds.addAll(nodes.map((node) => node.folder.id));
+    final allRecords = await AppDb.allFavoriteRecords();
+    final affected = allRecords
+        .where((record) =>
+            record.folderId != null && descendantIds.contains(record.folderId))
+        .length;
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('删除文件夹？'),
+            content: Text(
+              '将删除“${folder.name}”及其中 ${nodes.length} 个子文件夹。\n\n'
+              '收藏不会被删除：其中 $affected 个收藏将移到'
+              '${folder.parentId == null ? '根目录的“未分类”' : '上一级文件夹'}。',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('删除并保留收藏'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!ok) return;
+    final parent = folder.parentId;
+    try {
+      final moved = await AppDb.deleteFavoriteFolderSafely(folder.id);
+      if (_folderId == folder.id) _folderId = parent;
+      await _reload();
+      _toast('文件夹已删除，$moved 个收藏已移到上一级');
+    } catch (e) {
+      _toast(_cleanError(e));
+    }
+  }
+
+  Future<void> _move(FavoriteRecord record) async {
+    final nodes = flattenFavoriteFolders(_folders);
+    final choice = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('移动到…'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.inbox_outlined),
+                title: const Text('未分类（根目录）'),
+                selected: record.folderId == null,
+                trailing: record.folderId == null
+                    ? const Icon(Icons.check, size: 18)
+                    : null,
+                onTap: () => Navigator.pop(dialogContext, 0),
+              ),
+              const Divider(),
+              for (final node in nodes)
+                ListTile(
+                  contentPadding: EdgeInsets.only(
+                    left: 16 + node.depth * 20,
+                    right: 16,
+                  ),
+                  leading: const Icon(Icons.folder_outlined, size: 21),
+                  title: Text(node.path),
+                  selected: record.folderId == node.folder.id,
+                  trailing: record.folderId == node.folder.id
+                      ? const Icon(Icons.check, size: 18)
+                      : null,
+                  onTap: () => Navigator.pop(dialogContext, node.folder.id),
+                ),
+            ],
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, -1),
+            child: const Text('取消'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || choice < 0) return;
+    final target = choice == 0 ? null : choice;
+    if (target == record.folderId) return;
+    try {
+      await AppDb.moveFavorite(record.item, record.kind, target);
+      _toast(target == null ? '已移到未分类' : '已移入所选文件夹');
+    } catch (e) {
+      _toast(_cleanError(e));
+    }
+  }
+
+  Future<void> _removeFavorite(FavoriteRecord record) async {
+    final ok = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('取消收藏？'),
+            content: Text('“${record.item}”会从收藏中移除，词库正文不受影响。'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('保留'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('取消收藏'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!ok) return;
+    await AppDb.removeFavorite(record.item, record.kind);
+  }
+
+  Future<String?> _askFolderName({
+    required String title,
+    String initial = '',
+  }) async {
+    final controller = TextEditingController(text: initial);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 60,
+          decoration: const InputDecoration(
+            labelText: '文件夹名称',
+            hintText: '例如：中考高频 / 易混淆',
+            border: OutlineInputBorder(),
+          ),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result == null || result.isEmpty) return null;
+    return result;
+  }
+
+  String _cleanError(Object error) {
+    final text = error.toString();
+    return text.replaceFirst('Bad state: ', '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chain = favoriteFolderChain(_folders, _folderId);
+    final current = chain.isEmpty ? null : chain.last;
+    final children =
+        _folders.where((folder) => folder.parentId == _folderId).toList()
+          ..sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
+    final favoriteTiles = <Widget>[];
+    for (final record in _records) {
+      if (record.kind == 'word') {
+        final word = _words[record.item.toLowerCase()];
+        if (word == null) continue;
+        favoriteTiles.add(Card(
+          child: ListTile(
+            title: PronounceableText(
+              word.word,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              word.firstMeaning,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: _FavoriteMenu(
+              onMove: () => _move(record),
+              onRemove: () => _removeFavorite(record),
+            ),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => WordDetailPage(word: word),
+              ),
+            ),
+          ),
+        ));
+      } else if (record.kind == 'phrase') {
+        final phrase = _phrases[record.item];
+        if (phrase == null) continue;
+        favoriteTiles.add(Card(
+          child: ListTile(
+            title: PronounceableText(
+              phrase.phrase,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(
+              phrase.translation,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: _FavoriteMenu(
+              onMove: () => _move(record),
+              onRemove: () => _removeFavorite(record),
+            ),
+          ),
+        ));
+      }
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('收藏'),
+        actions: [
+          IconButton(
+            tooltip: '新建文件夹',
+            icon: const Icon(Icons.create_new_folder_outlined),
+            onPressed: _createFolder,
+          ),
+          if (current != null) ...[
+            IconButton(
+              tooltip: '重命名文件夹',
+              icon: const Icon(Icons.drive_file_rename_outline),
+              onPressed: () => _renameFolder(current),
+            ),
+            IconButton(
+              tooltip: '删除文件夹',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deleteFolder(current),
+            ),
+          ],
+        ],
+      ),
+      body: Column(children: [
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            children: [
+              ActionChip(
+                avatar: const Icon(Icons.star_outline, size: 17),
+                label: const Text('收藏'),
+                onPressed: () => _goFolder(null),
+              ),
+              for (final folder in chain) ...[
+                const Icon(Icons.chevron_right, size: 18),
+                ActionChip(
+                  label: PronounceableText(folder.name, dense: true),
+                  onPressed: () => _goFolder(folder.id),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : children.isEmpty && _records.isEmpty
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.folder_open_outlined, size: 48),
+                          const SizedBox(height: 10),
+                          Text(_folderId == null ? '还没有收藏或文件夹' : '这个文件夹是空的'),
+                          const SizedBox(height: 6),
+                          const Text(
+                            '可用右上角新建文件夹；收藏条目菜单可移动。',
+                            style: TextStyle(color: Colors.grey, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(8, 2, 8, 12),
+                      children: [
+                        for (final folder in children)
+                          Card(
+                            child: ListTile(
+                              leading: const Icon(Icons.folder_rounded,
+                                  color: Color(0xFFF0A83A)),
+                              title: PronounceableText(
+                                folder.name,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700),
+                              ),
+                              subtitle: Text(
+                                '${_folders.where((item) => item.parentId == folder.id).length} 个子文件夹',
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => _goFolder(folder.id),
+                              onLongPress: () => _renameFolder(folder),
+                            ),
+                          ),
+                        ...favoriteTiles,
+                      ],
+                    ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _FavoriteMenu extends StatelessWidget {
+  final VoidCallback onMove;
+  final VoidCallback onRemove;
+  const _FavoriteMenu({required this.onMove, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<String>(
+        tooltip: '收藏操作',
+        onSelected: (value) => value == 'move' ? onMove() : onRemove(),
+        itemBuilder: (_) => const [
+          PopupMenuItem(
+            value: 'move',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.drive_file_move_outline),
+              title: Text('移动到…'),
+            ),
+          ),
+          PopupMenuItem(
+            value: 'remove',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.star_outline),
+              title: Text('取消收藏'),
+            ),
+          ),
+        ],
       );
 }
 
@@ -449,23 +916,27 @@ class WordTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
         title: Row(children: [
-          Flexible(child: Text(w.word, style: const TextStyle(fontWeight: FontWeight.w600))),
+          Expanded(
+            child: PronounceableText(
+              w.word,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
           if (w.phonetic.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(left: 8),
               child: Text('/${w.phonetic}/',
-                  style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor)),
+                  style: TextStyle(
+                      fontSize: 13, color: Theme.of(context).hintColor)),
             ),
         ]),
-        subtitle: Text(w.firstMeaning, maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle:
+            Text(w.firstMeaning, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(
-              icon: const Icon(Icons.volume_up_outlined),
-              onPressed: () => Speaker.speak(w.word)),
           FavButton(item: w.word, kind: 'word'),
         ]),
-        onTap: () => Navigator.push(
-            context, MaterialPageRoute(builder: (_) => WordDetailPage(word: w))),
+        onTap: () => Navigator.push(context,
+            MaterialPageRoute(builder: (_) => WordDetailPage(word: w))),
       );
 }
 
@@ -474,12 +945,12 @@ class PhraseTile extends StatelessWidget {
   const PhraseTile(this.p, {super.key});
   @override
   Widget build(BuildContext context) => ListTile(
-        title: Text(p.phrase, style: const TextStyle(fontWeight: FontWeight.w600)),
+        title: PronounceableText(
+          p.phrase,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
         subtitle: Text(p.translation),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(
-              icon: const Icon(Icons.volume_up_outlined),
-              onPressed: () => Speaker.speak(p.phrase)),
           FavButton(item: p.phrase, kind: 'phrase'),
         ]),
       );
@@ -562,17 +1033,21 @@ class _WordDetailPageState extends State<WordDetailPage> {
     final ex = formatExchange(w.exchange);
     return Scaffold(
       appBar: AppBar(
-          title: Text(w.word),
+          title: PronounceableText(w.word),
           actions: [FavButton(item: w.word, kind: 'word')]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Container(
           color: _color == 0 ? null : Color(_color),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          child: Text(w.word, style: Theme.of(context).textTheme.headlineLarge),
+          child: PronounceableText(
+            w.word,
+            style: Theme.of(context).textTheme.headlineLarge,
+          ),
         ),
         const SizedBox(height: 8),
         Row(children: [
-          if (w.phonetic.isNotEmpty) Text('/${w.phonetic}/', style: const TextStyle(fontSize: 18)),
+          if (w.phonetic.isNotEmpty)
+            Text('/${w.phonetic}/', style: const TextStyle(fontSize: 18)),
           const Spacer(),
           OutlinedButton.icon(
               onPressed: () => Speaker.speak(w.word),
@@ -588,18 +1063,24 @@ class _WordDetailPageState extends State<WordDetailPage> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Wrap(spacing: 6, children: [
-              for (final t in tags) Chip(label: Text(tagLabels[t]!), visualDensity: VisualDensity.compact),
+              for (final t in tags)
+                Chip(
+                    label: Text(tagLabels[t]!),
+                    visualDensity: VisualDensity.compact),
             ]),
           ),
         const Divider(height: 28),
         Text(w.translation, style: const TextStyle(fontSize: 16, height: 1.5)),
         if (w.definition.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text(w.definition, style: TextStyle(color: Theme.of(context).hintColor, height: 1.4)),
+          PronounceableText(
+            w.definition,
+            style: TextStyle(color: Theme.of(context).hintColor, height: 1.4),
+          ),
         ],
         if (ex.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text(ex),
+          PronounceableText(ex),
         ],
         const Divider(height: 32),
         const Text('我的标注', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -628,7 +1109,9 @@ class _WordDetailPageState extends State<WordDetailPage> {
                       width: _color == c ? 2.5 : 1,
                       color: _color == c ? Colors.indigo : Colors.grey),
                 ),
-                child: c == 0 ? const Icon(Icons.block, size: 16, color: Colors.grey) : null,
+                child: c == 0
+                    ? const Icon(Icons.block, size: 16, color: Colors.grey)
+                    : null,
               ),
             ),
         ]),

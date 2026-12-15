@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+import 'favorite_store.dart';
 import 'models.dart';
 
 class AppDb {
@@ -16,7 +17,9 @@ class AppDb {
     await Directory(dir).create(recursive: true);
     final dictPath = join(dir, 'words.db');
     final verFile = File(join(dir, 'words.ver'));
-    final cur = await verFile.exists() ? int.tryParse(await verFile.readAsString()) : null;
+    final cur = await verFile.exists()
+        ? int.tryParse(await verFile.readAsString())
+        : null;
     if (!await File(dictPath).exists() || cur != _dictVersion) {
       final data = await rootBundle.load('assets/words.db');
       await File(dictPath).writeAsBytes(
@@ -25,7 +28,7 @@ class AppDb {
       await verFile.writeAsString('$_dictVersion');
     }
     _dict = await openDatabase(dictPath, readOnly: true);
-    _user = await openDatabase(join(dir, 'user.db'), version: 2,
+    _user = await openDatabase(join(dir, 'user.db'), version: 3,
         onCreate: (db, v) async {
       await _createUserTables(db);
     }, onUpgrade: (db, old, v) async {
@@ -37,17 +40,27 @@ class AppDb {
             definition TEXT, source TEXT, need_translate INTEGER DEFAULT 0, created INTEGER)
         ''');
       }
+      if (old < 3) {
+        await FavoriteStore.upgradeV2ToV3(db);
+      }
     });
   }
 
   static Future<void> _createUserTables(Database db) async {
-    await db.execute('CREATE TABLE fav(item TEXT, kind TEXT, created INTEGER, PRIMARY KEY(item, kind))');
-    await db.execute('CREATE TABLE note(item TEXT PRIMARY KEY, text TEXT, color INTEGER, mastery INTEGER)');
+    await db.execute('''
+      CREATE TABLE fav(
+        item TEXT, kind TEXT, created INTEGER, folder_id INTEGER,
+        PRIMARY KEY(item, kind)
+      )
+    ''');
+    await db.execute(
+        'CREATE TABLE note(item TEXT PRIMARY KEY, text TEXT, color INTEGER, mastery INTEGER)');
     await db.execute('''
       CREATE TABLE user_words(
         word TEXT PRIMARY KEY COLLATE NOCASE, phonetic TEXT, translation TEXT,
         definition TEXT, source TEXT, need_translate INTEGER DEFAULT 0, created INTEGER)
     ''');
+    await FavoriteStore.createTables(db);
   }
 
   // ---------- 用户词库（导入） ----------
@@ -59,7 +72,8 @@ class AppDb {
     for (final w in list) {
       final word = w.word.trim();
       if (word.isEmpty) continue;
-      final old = await _user.query('user_words', where: 'word=?', whereArgs: [word]);
+      final old =
+          await _user.query('user_words', where: 'word=?', whereArgs: [word]);
       final merged = UserWord(
         word: word,
         phonetic: w.phonetic.isNotEmpty
@@ -77,9 +91,7 @@ class AppDb {
                     ((old.first['translation'] ?? '') as String).isNotEmpty)
             ? false
             : true,
-        created: old.isEmpty
-            ? now
-            : (old.first['created'] as int?) ?? now,
+        created: old.isEmpty ? now : (old.first['created'] as int?) ?? now,
       );
       await _user.insert('user_words', merged.toMap(),
           conflictAlgorithm: ConflictAlgorithm.replace);
@@ -99,7 +111,8 @@ class AppDb {
     final r = await _user.query('user_words',
         where: 'word LIKE ? OR translation LIKE ?',
         whereArgs: ['%$q%', '%$q%'],
-        orderBy: 'word', limit: 100);
+        orderBy: 'word',
+        limit: 100);
     return r.map(UserWord.fromMap).toList();
   }
 
@@ -108,13 +121,17 @@ class AppDb {
   }
 
   static Future<void> updateUserWord(UserWord w) async {
-    await _user.update('user_words', w.toMap(), where: 'word=?', whereArgs: [w.word]);
+    await _user
+        .update('user_words', w.toMap(), where: 'word=?', whereArgs: [w.word]);
   }
 
   /// 用内置词库离线补释；返回是否找到非空释义。
   static Future<String?> builtInTranslation(String word) async {
     final r = await _dict.query('words',
-        columns: ['translation', 'phonetic'], where: 'word=?', whereArgs: [word], limit: 1);
+        columns: ['translation', 'phonetic'],
+        where: 'word=?',
+        whereArgs: [word],
+        limit: 1);
     if (r.isEmpty) return null;
     final tr = (r.first['translation'] ?? '') as String;
     return tr.trim().isEmpty ? null : tr;
@@ -138,10 +155,14 @@ class AppDb {
     return Sqflite.firstIntValue(r) ?? 0;
   }
 
-  static Future<List<Word>> wordsByLevel(String level, {int limit = 50, int offset = 0}) async {
+  static Future<List<Word>> wordsByLevel(String level,
+      {int limit = 50, int offset = 0}) async {
     final r = await _dict.query('words',
-        where: _levelWhere, whereArgs: ['% $level %'],
-        orderBy: _order, limit: limit, offset: offset);
+        where: _levelWhere,
+        whereArgs: ['% $level %'],
+        orderBy: _order,
+        limit: limit,
+        offset: offset);
     return r.map(Word.fromMap).toList();
   }
 
@@ -176,7 +197,8 @@ class AppDb {
     final r = await _dict.query('words',
         where: isAscii ? 'word LIKE ?' : 'translation LIKE ?',
         whereArgs: [isAscii ? '$q%' : '%$q%'],
-        orderBy: _order, limit: 50);
+        orderBy: _order,
+        limit: 50);
     return r.map(Word.fromMap).toList();
   }
 
@@ -185,14 +207,17 @@ class AppDb {
     final r = await _dict.query('phrases',
         where: hasQ ? 'phrase LIKE ? OR translation LIKE ?' : null,
         whereArgs: hasQ ? ['%${q.trim()}%', '%${q.trim()}%'] : null,
-        orderBy: 'phrase', limit: limit);
+        orderBy: 'phrase',
+        limit: limit);
     return r.map(Phrase.fromMap).toList();
   }
 
   /// 游戏用：随机取词；level 为空则从全部词库取
   static Future<List<Word>> randomWords(String level, int n) async {
     final r = await _dict.query('words',
-        where: level.isEmpty ? "translation != ''" : "$_levelWhere AND translation != ''",
+        where: level.isEmpty
+            ? "translation != ''"
+            : "$_levelWhere AND translation != ''",
         whereArgs: level.isEmpty ? null : ['% $level %'],
         orderBy: 'RANDOM()',
         limit: n);
@@ -200,18 +225,60 @@ class AppDb {
   }
 
   // ---------- 收藏 ----------
+  static FavoriteStore get favoriteStore => FavoriteStore(_user);
+
+  static Future<List<FavoriteFolder>> favoriteFolders() =>
+      favoriteStore.folders();
+
+  static Future<List<FavoriteRecord>> favoriteRecords(int? folderId) =>
+      favoriteStore.favoritesIn(folderId);
+
+  static Future<List<FavoriteRecord>> allFavoriteRecords() =>
+      favoriteStore.allFavorites();
+
+  static Future<int> createFavoriteFolder(String name, {int? parentId}) async {
+    final id = await favoriteStore.createFolder(name, parentId: parentId);
+    favVersion.value++;
+    return id;
+  }
+
+  static Future<void> renameFavoriteFolder(int id, String name) async {
+    await favoriteStore.renameFolder(id, name);
+    favVersion.value++;
+  }
+
+  static Future<void> moveFavorite(
+      String item, String kind, int? folderId) async {
+    await favoriteStore.moveFavorite(item, kind, folderId);
+    favVersion.value++;
+  }
+
+  static Future<int> deleteFavoriteFolderSafely(int id) async {
+    final moved = await favoriteStore.deleteFolderSafely(id);
+    favVersion.value++;
+    return moved;
+  }
+
+  static Future<void> removeFavorite(String item, String kind) async {
+    await favoriteStore.removeFavorite(item, kind);
+    favVersion.value++;
+  }
+
   static Future<bool> isFav(String item, String kind) async {
-    final r = await _user.query('fav', where: 'item=? AND kind=?', whereArgs: [item, kind]);
+    final r = await _user
+        .query('fav', where: 'item=? AND kind=?', whereArgs: [item, kind]);
     return r.isNotEmpty;
   }
 
   static Future<bool> toggleFav(String item, String kind) async {
     final fav = await isFav(item, kind);
     if (fav) {
-      await _user.delete('fav', where: 'item=? AND kind=?', whereArgs: [item, kind]);
+      await _user
+          .delete('fav', where: 'item=? AND kind=?', whereArgs: [item, kind]);
     } else {
       await _user.insert('fav', {
-        'item': item, 'kind': kind,
+        'item': item,
+        'kind': kind,
         'created': DateTime.now().millisecondsSinceEpoch,
       });
     }
@@ -220,14 +287,17 @@ class AppDb {
   }
 
   static Future<List<Word>> favoriteWords() async {
-    final f = await _user.query('fav', where: "kind='word'", orderBy: 'created DESC');
+    final f =
+        await _user.query('fav', where: "kind='word'", orderBy: 'created DESC');
     final out = <Word>[];
     for (final row in f) {
-      final r = await _dict.query('words', where: 'word=?', whereArgs: [row['item']], limit: 1);
+      final r = await _dict.query('words',
+          where: 'word=?', whereArgs: [row['item']], limit: 1);
       if (r.isNotEmpty) {
         out.add(Word.fromMap(r.first));
       } else {
-        final u = await _user.query('user_words', where: 'word=?', whereArgs: [row['item']], limit: 1);
+        final u = await _user.query('user_words',
+            where: 'word=?', whereArgs: [row['item']], limit: 1);
         if (u.isNotEmpty) {
           final w = UserWord.fromMap(u.first);
           out.add(Word(
@@ -243,10 +313,12 @@ class AppDb {
   }
 
   static Future<List<Phrase>> favoritePhrases() async {
-    final f = await _user.query('fav', where: "kind='phrase'", orderBy: 'created DESC');
+    final f = await _user.query('fav',
+        where: "kind='phrase'", orderBy: 'created DESC');
     final out = <Phrase>[];
     for (final row in f) {
-      final r = await _dict.query('phrases', where: 'phrase=?', whereArgs: [row['item']], limit: 1);
+      final r = await _dict.query('phrases',
+          where: 'phrase=?', whereArgs: [row['item']], limit: 1);
       if (r.isNotEmpty) out.add(Phrase.fromMap(r.first));
     }
     return out;

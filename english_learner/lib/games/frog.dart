@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models.dart';
+import '../pronounceable_text.dart';
 import '../tts.dart';
 import 'game_common.dart';
 
@@ -52,7 +53,10 @@ class _FrogGameState extends State<FrogGame> {
       });
       if (_row >= rows) {
         _over = true;
-        showGameOver(context, title: '成功过河！', summary: '得分：$_score', onRestart: () => setState(_reset));
+        showGameOver(context,
+            title: '成功过河！',
+            summary: '得分：$_score',
+            onRestart: () => setState(_reset));
       }
     } else {
       setState(() {
@@ -61,7 +65,10 @@ class _FrogGameState extends State<FrogGame> {
       });
       if (_lives <= 0) {
         _over = true;
-        showGameOver(context, title: '青蛙掉进水里了', summary: '得分：$_score', onRestart: () => setState(_reset));
+        showGameOver(context,
+            title: '青蛙掉进水里了',
+            summary: '得分：$_score',
+            onRestart: () => setState(_reset));
       }
     }
   }
@@ -73,15 +80,20 @@ class _FrogGameState extends State<FrogGame> {
           _Hud(
               score: _score,
               lives: _lives,
-              prompt: _row < rows ? '跳到：${_qs[_row].answer.firstMeaning}' : '成功过河！'),
+              prompt: _row < rows
+                  ? '跳到：${_qs[_row].answer.firstMeaning}'
+                  : '成功过河！'),
           Expanded(
             child: LayoutBuilder(builder: (context, cons) {
               const bankH = 60.0;
               final h = cons.maxHeight, laneW = cons.maxWidth / 3;
               final rowH = (h - bankH) / rows;
-              final frogTop = _row == 0 ? h - bankH + 10 : (rows - _row) * rowH + rowH / 2 - 18;
+              final frogTop = _row == 0
+                  ? h - bankH + 10
+                  : (rows - _row) * rowH + rowH / 2 - 18;
               return Stack(children: [
-                Positioned.fill(child: Container(color: const Color(0xFF4FC3F7))),
+                Positioned.fill(
+                    child: Container(color: const Color(0xFF4FC3F7))),
                 Positioned(
                     left: 0,
                     right: 0,
@@ -102,14 +114,20 @@ class _FrogGameState extends State<FrogGame> {
                           decoration: BoxDecoration(
                             color: (i == _row && _wrong.contains(j))
                                 ? Colors.red.shade300
-                                : (i == _row ? Colors.lightGreen : Colors.green.shade400),
+                                : (i == _row
+                                    ? Colors.lightGreen
+                                    : Colors.green.shade400),
                             borderRadius: BorderRadius.circular(rowH),
                           ),
-                          child: Text(
-                            (i == _row || (i < _row && _chosen[i] == j)) ? _qs[i].options[j].word : '',
+                          child: PronounceableText(
+                            (i == _row || (i < _row && _chosen[i] == j))
+                                ? _qs[i].options[j].word
+                                : '',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 16),
+                            dense: true,
                           ),
                         ),
                       ),
@@ -118,7 +136,8 @@ class _FrogGameState extends State<FrogGame> {
                   duration: const Duration(milliseconds: 300),
                   left: laneW * _frogCol + laneW / 2 - 18,
                   top: frogTop,
-                  child: const IgnorePointer(child: Text('🐸', style: TextStyle(fontSize: 32))),
+                  child: const IgnorePointer(
+                      child: Text('🐸', style: TextStyle(fontSize: 32))),
                 ),
               ]);
             }),
@@ -140,7 +159,8 @@ class _Hud extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Column(children: [
           Row(children: [
-            Text('得分 $score', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text('得分 $score',
+                style: const TextStyle(fontWeight: FontWeight.bold)),
             const Spacer(),
             if (lives != null)
               for (var i = 0; i < 3; i++)
@@ -148,11 +168,12 @@ class _Hud extends StatelessWidget {
                     color: Colors.red, size: 20),
           ]),
           const SizedBox(height: 6),
-          Text(prompt,
+          PronounceableText(prompt,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              style:
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         ]),
       );
 }

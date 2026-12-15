@@ -32,7 +32,8 @@ class GamePool {
   Question question(int options) {
     final answer = words[_rnd.nextInt(words.length)];
     final others = words
-        .where((w) => w.word != answer.word && w.firstMeaning != answer.firstMeaning)
+        .where((w) =>
+            w.word != answer.word && w.firstMeaning != answer.firstMeaning)
         .toList()
       ..shuffle(_rnd);
     final opts = [answer, ...others.take(options - 1)]..shuffle(_rnd);

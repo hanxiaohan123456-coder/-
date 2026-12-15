@@ -67,39 +67,45 @@ class TextbookCatalog {
   static TextbookCatalog parse(String source) {
     final root = jsonDecode(source) as Map<String, dynamic>;
     final vocab = (root['vocab'] as List<dynamic>? ?? const []).cast<String>();
-    final categories = (root['categories'] as List<dynamic>? ?? const [])
-        .map((c) {
-          final cm = c as Map<String, dynamic>;
-          final books = (cm['books'] as List<dynamic>? ?? const []).map((b) {
-            final bm = b as Map<String, dynamic>;
-            return WordBook(bm['id'] as String, bm['title'] as String,
-                (bm['count'] as int?) ?? 0, bm['words'] as String);
-          }).toList();
-          return BookCategory(cm['id'] as String, cm['name'] as String, books);
-        })
-        .toList();
-    final list = root['publishers'] as List<dynamic>? ?? const [];
-    return TextbookCatalog(list.map((p) {
-      final pm = p as Map<String, dynamic>;
-      final grades = (pm['grades'] as List<dynamic>? ?? const []).map((g) {
-        final gm = g as Map<String, dynamic>;
-        final volumes = (gm['volumes'] as List<dynamic>? ?? const []).map((v) {
-          final vm = v as Map<String, dynamic>;
-          final units = (vm['units'] as List<dynamic>? ?? const []).map((u) {
-            final um = u as Map<String, dynamic>;
-            return TextbookUnit(
-              um['id'] as String,
-              um['label'] as String,
-              (um['words'] as List<dynamic>? ?? const []).cast<String>(),
-            );
-          }).toList();
-          return TextbookVolume(vm['id'] as String, vm['label'] as String, units);
-        }).toList();
-        return TextbookGrade(gm['id'] as String, gm['label'] as String,
-            (gm['stage'] as String?) ?? '', volumes);
+    final categories =
+        (root['categories'] as List<dynamic>? ?? const []).map((c) {
+      final cm = c as Map<String, dynamic>;
+      final books = (cm['books'] as List<dynamic>? ?? const []).map((b) {
+        final bm = b as Map<String, dynamic>;
+        return WordBook(bm['id'] as String, bm['title'] as String,
+            (bm['count'] as int?) ?? 0, bm['words'] as String);
       }).toList();
-      return TextbookPublisher(pm['id'] as String, pm['name'] as String, grades);
-    }).toList(), vocab, categories);
+      return BookCategory(cm['id'] as String, cm['name'] as String, books);
+    }).toList();
+    final list = root['publishers'] as List<dynamic>? ?? const [];
+    return TextbookCatalog(
+        list.map((p) {
+          final pm = p as Map<String, dynamic>;
+          final grades = (pm['grades'] as List<dynamic>? ?? const []).map((g) {
+            final gm = g as Map<String, dynamic>;
+            final volumes =
+                (gm['volumes'] as List<dynamic>? ?? const []).map((v) {
+              final vm = v as Map<String, dynamic>;
+              final units =
+                  (vm['units'] as List<dynamic>? ?? const []).map((u) {
+                final um = u as Map<String, dynamic>;
+                return TextbookUnit(
+                  um['id'] as String,
+                  um['label'] as String,
+                  (um['words'] as List<dynamic>? ?? const []).cast<String>(),
+                );
+              }).toList();
+              return TextbookVolume(
+                  vm['id'] as String, vm['label'] as String, units);
+            }).toList();
+            return TextbookGrade(gm['id'] as String, gm['label'] as String,
+                (gm['stage'] as String?) ?? '', volumes);
+          }).toList();
+          return TextbookPublisher(
+              pm['id'] as String, pm['name'] as String, grades);
+        }).toList(),
+        vocab,
+        categories);
   }
 
   /// delta-varint + base64 解码为词 id，再映射回去重词表。
@@ -141,9 +147,13 @@ class TextbookCatalog {
       .toList();
 
   List<TextbookVolume> volumesOf(String publisherId, String gradeId) =>
-      gradesOf(publisherId).where((g) => g.id == gradeId).expand((g) => g.volumes).toList();
+      gradesOf(publisherId)
+          .where((g) => g.id == gradeId)
+          .expand((g) => g.volumes)
+          .toList();
 
-  List<TextbookUnit> unitsOf(String publisherId, String gradeId, String volumeId) =>
+  List<TextbookUnit> unitsOf(
+          String publisherId, String gradeId, String volumeId) =>
       volumesOf(publisherId, gradeId)
           .where((v) => v.id == volumeId)
           .expand((v) => v.units)
@@ -181,7 +191,10 @@ class TextbookCatalog {
     return out;
   }
 
-  int get unitCount => publishers.fold(0,
-      (n, p) => n + p.grades.fold(0,
-          (m, g) => m + g.volumes.fold(0, (k, v) => k + v.units.length)));
+  int get unitCount => publishers.fold(
+      0,
+      (n, p) =>
+          n +
+          p.grades.fold(0,
+              (m, g) => m + g.volumes.fold(0, (k, v) => k + v.units.length)));
 }

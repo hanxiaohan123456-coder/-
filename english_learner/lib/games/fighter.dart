@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'dart:math';
 import '../models.dart';
+import '../pronounceable_text.dart';
 import '../tts.dart';
 import 'game_common.dart';
 
@@ -21,8 +22,10 @@ class FighterGame extends StatefulWidget {
   State<FighterGame> createState() => _FighterGameState();
 }
 
-class _FighterGameState extends State<FighterGame> with SingleTickerProviderStateMixin {
-  static const _white = TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600);
+class _FighterGameState extends State<FighterGame>
+    with SingleTickerProviderStateMixin {
+  static const _white =
+      TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600);
   late final Ticker _ticker;
   Duration _last = Duration.zero;
   Size _size = Size.zero;
@@ -53,7 +56,8 @@ class _FighterGameState extends State<FighterGame> with SingleTickerProviderStat
     _enemies.clear();
     const xs = [0.2, 0.5, 0.8];
     for (var i = 0; i < _q.options.length; i++) {
-      _enemies.add(_Enemy(_q.options[i], _q.options[i].word == _q.answer.word, xs[i], 70));
+      _enemies.add(_Enemy(
+          _q.options[i], _q.options[i].word == _q.answer.word, xs[i], 70));
     }
   }
 
@@ -153,10 +157,12 @@ class _FighterGameState extends State<FighterGame> with SingleTickerProviderStat
                   top: 8,
                   left: 12,
                   right: 12,
-                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text('得分 $_score', style: _white),
-                    Text('❤️' * _lives),
-                  ])),
+                  child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('得分 $_score', style: _white),
+                        Text('❤️' * _lives),
+                      ])),
               Positioned(
                   top: 34,
                   left: 0,
@@ -164,7 +170,9 @@ class _FighterGameState extends State<FighterGame> with SingleTickerProviderStat
                   child: Center(
                       child: Text(_q.answer.firstMeaning,
                           style: const TextStyle(
-                              color: Colors.amber, fontSize: 24, fontWeight: FontWeight.bold)))),
+                              color: Colors.amber,
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold)))),
               for (final e in _enemies)
                 Positioned(
                     left: e.x * w - 45,
@@ -179,12 +187,17 @@ class _FighterGameState extends State<FighterGame> with SingleTickerProviderStat
                         child: FittedBox(
                             child: Padding(
                                 padding: const EdgeInsets.all(4),
-                                child: Text(e.word.word, style: _white))))),
+                                child: PronounceableText(
+                                  e.word.word,
+                                  style: _white,
+                                  dense: true,
+                                ))))),
               for (final b in _bullets)
                 Positioned(
                     left: b.dx * w - 2,
                     top: b.dy,
-                    child: Container(width: 4, height: 14, color: Colors.yellowAccent)),
+                    child: Container(
+                        width: 4, height: 14, color: Colors.yellowAccent)),
               Positioned(
                   left: _px * w - 22,
                   top: h - 80,
@@ -195,7 +208,8 @@ class _FighterGameState extends State<FighterGame> with SingleTickerProviderStat
                     left: 0,
                     right: 0,
                     child: Center(
-                        child: Text(_flash, style: const TextStyle(color: Colors.white70)))),
+                        child: PronounceableText(_flash,
+                            style: const TextStyle(color: Colors.white70)))),
             ]),
           ),
         );

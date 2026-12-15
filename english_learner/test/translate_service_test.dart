@@ -33,11 +33,13 @@ void main() {
             'responseStatus': 403,
             'responseDetails': 'MYMEMORY WARNING: QUERY LIMIT REACHED',
           }),
-          200, headers: {'content-type': 'application/json'}));
+          200,
+          headers: {'content-type': 'application/json'}));
       final svc = TranslateService(client: client);
-      expect(() => svc.translate('hello'),
-          throwsA(isA<TranslationException>().having(
-              (e) => e.message, 'message', contains('额度'))));
+      expect(
+          () => svc.translate('hello'),
+          throwsA(isA<TranslationException>()
+              .having((e) => e.message, 'message', contains('额度'))));
     });
 
     test('HTTP 错误与无效 JSON 都转成 TranslationException', () async {
@@ -47,19 +49,23 @@ void main() {
 
       final invalid = TranslateService(
           client: MockClient((_) async => http.Response('not json', 200)));
-      expect(() => invalid.translate('x'), throwsA(isA<TranslationException>()));
+      expect(
+          () => invalid.translate('x'), throwsA(isA<TranslationException>()));
     });
 
     test('网络异常转成可读错误', () async {
       final svc = TranslateService(
           client: MockClient((_) async => throw 'socket error'));
-      expect(() => svc.translate('x'),
-          throwsA(isA<TranslationException>().having(
-              (e) => e.message, 'message', contains('网络'))));
+      expect(
+          () => svc.translate('x'),
+          throwsA(isA<TranslationException>()
+              .having((e) => e.message, 'message', contains('网络'))));
     });
 
     test('实体解码覆盖常见字符', () {
-      expect(TranslateService.decodeEntities('a &amp; b &lt;c&gt; &quot;d&quot; &#39;e&#39;'),
+      expect(
+          TranslateService.decodeEntities(
+              'a &amp; b &lt;c&gt; &quot;d&quot; &#39;e&#39;'),
           'a & b <c> "d" \'e\'');
     });
   });

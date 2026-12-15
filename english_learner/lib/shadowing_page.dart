@@ -7,6 +7,7 @@ import 'package:record/record.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import 'models.dart';
+import 'pronounceable_text.dart';
 import 'shadow_score.dart';
 import 'tts.dart';
 
@@ -283,7 +284,10 @@ class _ShadowingPageState extends State<ShadowingPage> {
       if (_recognized.isNotEmpty) {
         return Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text('识别到：$_recognized', textAlign: TextAlign.center),
+          child: PronounceableText(
+            '识别到：$_recognized',
+            textAlign: TextAlign.center,
+          ),
         );
       }
       return const SizedBox.shrink();
@@ -305,14 +309,15 @@ class _ShadowingPageState extends State<ShadowingPage> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(children: [
-        Text('$score 分', style: TextStyle(
-            fontSize: 32, fontWeight: FontWeight.bold, color: color)),
+        Text('$score 分',
+            style: TextStyle(
+                fontSize: 32, fontWeight: FontWeight.bold, color: color)),
         Text('${ShadowScore.bandLabel(band)}（60 分及格）',
             style: TextStyle(color: color)),
         if (_recognized.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('识别到：$_recognized',
+            child: PronounceableText('识别到：$_recognized',
                 style: TextStyle(
                     fontSize: 12, color: Theme.of(context).hintColor)),
           ),
@@ -323,7 +328,10 @@ class _ShadowingPageState extends State<ShadowingPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: Text(widget.title, style: const TextStyle(fontSize: 16)),
+          title: PronounceableText(
+            widget.title,
+            style: const TextStyle(fontSize: 16),
+          ),
           actions: [_statusChip()],
         ),
         body: widget.words.isEmpty
@@ -334,7 +342,7 @@ class _ShadowingPageState extends State<ShadowingPage> {
                   Text('${_session.index + 1} / ${widget.words.length}',
                       style: const TextStyle(color: Colors.grey)),
                   const SizedBox(height: 12),
-                  Text(_session.current,
+                  PronounceableText(_session.current,
                       style: Theme.of(context).textTheme.headlineLarge,
                       textAlign: TextAlign.center),
                   if (_session.currentWord != null &&
@@ -372,12 +380,14 @@ class _ShadowingPageState extends State<ShadowingPage> {
                     ChoiceChip(
                         label: const Text('慢速'),
                         selected: _session.isSlow,
-                        onSelected: (_) => setState(() => _session.setSlow(true))),
+                        onSelected: (_) =>
+                            setState(() => _session.setSlow(true))),
                     const SizedBox(width: 8),
                     ChoiceChip(
                         label: const Text('正常'),
                         selected: !_session.isSlow,
-                        onSelected: (_) => setState(() => _session.setSlow(false))),
+                        onSelected: (_) =>
+                            setState(() => _session.setSlow(false))),
                   ]),
                   const SizedBox(height: 20),
                   FilledButton.icon(
@@ -394,9 +404,10 @@ class _ShadowingPageState extends State<ShadowingPage> {
                         ? '停止录音'
                         : '开始录音（跟读）'),
                     style: FilledButton.styleFrom(
-                        backgroundColor: _session.status == ShadowStatus.recording
-                            ? Colors.red
-                            : null),
+                        backgroundColor:
+                            _session.status == ShadowStatus.recording
+                                ? Colors.red
+                                : null),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(

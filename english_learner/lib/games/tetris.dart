@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '../pronounceable_text.dart';
 import '../tts.dart';
 import 'game_common.dart';
 
@@ -17,21 +18,64 @@ const _cols = 10, _rows = 18;
 
 // 每个方块：相对枢轴的 [行偏移, 列偏移]
 const _shapes = <List<List<int>>>[
-  [[0, -1], [0, 0], [0, 1], [0, 2]], // I
-  [[0, 0], [0, 1], [1, 0], [1, 1]], // O
-  [[0, -1], [0, 0], [0, 1], [1, 0]], // T
-  [[0, -1], [0, 0], [0, 1], [1, 1]], // J
-  [[0, -1], [0, 0], [0, 1], [1, -1]], // L
-  [[0, 0], [0, 1], [1, -1], [1, 0]], // S
-  [[0, -1], [0, 0], [1, 0], [1, 1]], // Z
+  [
+    [0, -1],
+    [0, 0],
+    [0, 1],
+    [0, 2]
+  ], // I
+  [
+    [0, 0],
+    [0, 1],
+    [1, 0],
+    [1, 1]
+  ], // O
+  [
+    [0, -1],
+    [0, 0],
+    [0, 1],
+    [1, 0]
+  ], // T
+  [
+    [0, -1],
+    [0, 0],
+    [0, 1],
+    [1, 1]
+  ], // J
+  [
+    [0, -1],
+    [0, 0],
+    [0, 1],
+    [1, -1]
+  ], // L
+  [
+    [0, 0],
+    [0, 1],
+    [1, -1],
+    [1, 0]
+  ], // S
+  [
+    [0, -1],
+    [0, 0],
+    [1, 0],
+    [1, 1]
+  ], // Z
 ];
 
 const _colors = <Color>[
-  Colors.transparent, Colors.cyan, Colors.yellow, Colors.purple, Colors.blue,
-  Colors.orange, Colors.green, Colors.red, Color(0xFF9E9E9E),
+  Colors.transparent,
+  Colors.cyan,
+  Colors.yellow,
+  Colors.purple,
+  Colors.blue,
+  Colors.orange,
+  Colors.green,
+  Colors.red,
+  Color(0xFF9E9E9E),
 ];
 
-class _TetrisGameState extends State<TetrisGame> with SingleTickerProviderStateMixin {
+class _TetrisGameState extends State<TetrisGame>
+    with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
   Duration _last = Duration.zero;
   late List<List<int>> _board;
@@ -175,7 +219,10 @@ class _TetrisGameState extends State<TetrisGame> with SingleTickerProviderStateM
       builder: (ctx) => AlertDialog(
         title: Text('消除 $lines 行！答题有奖励'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(q.answer.firstMeaning, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+          PronounceableText(
+            q.answer.firstMeaning,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 12),
           for (final w in q.options)
             Padding(
@@ -183,8 +230,9 @@ class _TetrisGameState extends State<TetrisGame> with SingleTickerProviderStateM
               child: SizedBox(
                 width: double.infinity,
                 child: OutlinedButton(
-                    onPressed: () => Navigator.pop(ctx, w.word == q.answer.word),
-                    child: Text(w.word)),
+                    onPressed: () =>
+                        Navigator.pop(ctx, w.word == q.answer.word),
+                    child: PronounceableText(w.word)),
               ),
             ),
         ]),
@@ -199,7 +247,8 @@ class _TetrisGameState extends State<TetrisGame> with SingleTickerProviderStateM
     } else {
       _addGarbage();
       msg.showSnackBar(SnackBar(
-          content: Text('答错了：${q.answer.word} = ${q.answer.firstMeaning}，底部多了一行')));
+          content: PronounceableText(
+              '答错了：${q.answer.word} = ${q.answer.firstMeaning}，底部多了一行')));
     }
   }
 
@@ -217,7 +266,8 @@ class _TetrisGameState extends State<TetrisGame> with SingleTickerProviderStateM
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('俄罗斯方块·单词版')),
         body: Column(children: [
-          _Hud(score: _score, extra: '已消 $_lines 行', prompt: '消行后答题：对了加分，错了加一行'),
+          _Hud(
+              score: _score, extra: '已消 $_lines 行', prompt: '消行后答题：对了加分，错了加一行'),
           Expanded(
             child: Center(
               child: AspectRatio(
@@ -231,18 +281,30 @@ class _TetrisGameState extends State<TetrisGame> with SingleTickerProviderStateM
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              IconButton.filledTonal(
-                  iconSize: 32, onPressed: () => _move(-1), icon: const Icon(Icons.arrow_left)),
-              IconButton.filledTonal(
-                  iconSize: 32, onPressed: _rotate, icon: const Icon(Icons.rotate_right)),
-              IconButton.filledTonal(
-                  iconSize: 32, onPressed: _step, icon: const Icon(Icons.arrow_drop_down)),
-              IconButton.filledTonal(
-                  iconSize: 32, onPressed: _hardDrop, icon: const Icon(Icons.vertical_align_bottom)),
-              IconButton.filledTonal(
-                  iconSize: 32, onPressed: () => _move(1), icon: const Icon(Icons.arrow_right)),
-            ]),
+            child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  IconButton.filledTonal(
+                      iconSize: 32,
+                      onPressed: () => _move(-1),
+                      icon: const Icon(Icons.arrow_left)),
+                  IconButton.filledTonal(
+                      iconSize: 32,
+                      onPressed: _rotate,
+                      icon: const Icon(Icons.rotate_right)),
+                  IconButton.filledTonal(
+                      iconSize: 32,
+                      onPressed: _step,
+                      icon: const Icon(Icons.arrow_drop_down)),
+                  IconButton.filledTonal(
+                      iconSize: 32,
+                      onPressed: _hardDrop,
+                      icon: const Icon(Icons.vertical_align_bottom)),
+                  IconButton.filledTonal(
+                      iconSize: 32,
+                      onPressed: () => _move(1),
+                      icon: const Icon(Icons.arrow_right)),
+                ]),
           ),
         ]),
       );
@@ -256,12 +318,14 @@ class _BoardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final cell = size.width / _cols;
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF1B1B2F));
+    canvas.drawRect(
+        Offset.zero & size, Paint()..color = const Color(0xFF1B1B2F));
     final grid = Paint()
       ..color = Colors.white10
       ..style = PaintingStyle.stroke;
     void block(int r, int c, int idx) {
-      final rect = Rect.fromLTWH(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
+      final rect =
+          Rect.fromLTWH(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
       canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(3)),
           Paint()..color = _colors[idx]);
     }
@@ -295,16 +359,18 @@ class _Hud extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Column(children: [
           Row(children: [
-            Text('得分 $score', style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text('得分 $score',
+                style: const TextStyle(fontWeight: FontWeight.bold)),
             const Spacer(),
             if (extra != null) Text(extra!),
           ]),
           const SizedBox(height: 6),
-          Text(prompt,
+          PronounceableText(prompt,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              style:
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         ]),
       );
 }

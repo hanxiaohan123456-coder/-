@@ -30,7 +30,8 @@ class Importers {
         const ['translation', 'zh', 'chinese', '中文', '释义'].contains(h));
     if (hasHeader) {
       wordIdx = _find(head, const ['word', 'en', 'english', '单词', '英文'], 0);
-      transIdx = _find(head, const ['translation', 'zh', 'chinese', '中文', '释义'], 1);
+      transIdx =
+          _find(head, const ['translation', 'zh', 'chinese', '中文', '释义'], 1);
       phoneticIdx = _find(head, const ['phonetic', '音标'], -1);
       rows.removeAt(0);
     }
@@ -120,16 +121,23 @@ class Importers {
     final out = <UserWord>[];
     for (final item in items) {
       if (item is String) {
-        if (item.trim().isNotEmpty) out.add(UserWord(word: item.trim(), source: name));
+        if (item.trim().isNotEmpty) {
+          out.add(UserWord(word: item.trim(), source: name));
+        }
       } else if (item is Map<String, dynamic>) {
-        final word = (item['word'] ?? item['en'] ?? item['english'] ?? item['单词'] ?? '')
-            .toString()
-            .trim();
+        final word =
+            (item['word'] ?? item['en'] ?? item['english'] ?? item['单词'] ?? '')
+                .toString()
+                .trim();
         if (word.isEmpty) continue;
         out.add(UserWord(
           word: word,
-          translation: (item['translation'] ?? item['zh'] ?? item['chinese'] ??
-                  item['中文'] ?? item['释义'] ?? '')
+          translation: (item['translation'] ??
+                  item['zh'] ??
+                  item['chinese'] ??
+                  item['中文'] ??
+                  item['释义'] ??
+                  '')
               .toString(),
           phonetic: (item['phonetic'] ?? item['音标'] ?? '').toString(),
           source: name,
@@ -160,15 +168,18 @@ class Importers {
   }
 
   /// 导出为本 App 可再导入的 JSON。
-  static String exportJson(Iterable<UserWord> words, {String name = '晓寒词典-我的词表'}) {
+  static String exportJson(Iterable<UserWord> words,
+      {String name = '晓寒词典-我的词表'}) {
     final data = {
       'format': 'xiaohan-wordlist-v1',
       'name': name,
-      'words': words.map((w) => {
-            'word': w.word,
-            'phonetic': w.phonetic,
-            'translation': w.translation,
-          }).toList(),
+      'words': words
+          .map((w) => {
+                'word': w.word,
+                'phonetic': w.phonetic,
+                'translation': w.translation,
+              })
+          .toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(data);
   }

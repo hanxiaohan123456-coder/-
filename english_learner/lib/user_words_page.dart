@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'db.dart';
 import 'importers.dart';
 import 'models.dart';
+import 'pronounceable_text.dart';
 import 'translate_service.dart';
 import 'tts.dart';
 
@@ -71,8 +72,12 @@ class _MyWordsPageState extends State<MyWordsPage> {
             content: Text('$title\n识别到 ${words.length} 个词条。\n'
                 '导入后可在「我的词库」查看、删除、翻译。'),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('导入')),
+              TextButton(
+                  onPressed: () => Navigator.pop(c, false),
+                  child: const Text('取消')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(c, true),
+                  child: const Text('导入')),
             ],
           ),
         ) ??
@@ -102,8 +107,12 @@ class _MyWordsPageState extends State<MyWordsPage> {
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
-              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('导入')),
+              TextButton(
+                  onPressed: () => Navigator.pop(c, false),
+                  child: const Text('取消')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(c, true),
+                  child: const Text('导入')),
             ],
           ),
         ) ??
@@ -122,7 +131,8 @@ class _MyWordsPageState extends State<MyWordsPage> {
       final path = picked.first.path;
       if (path == null) return;
       final content = await File(path).readAsString();
-      final words = Importers.fromFile(path.split(Platform.pathSeparator).last, content);
+      final words =
+          Importers.fromFile(path.split(Platform.pathSeparator).last, content);
       await _confirmImport(words, path.split(Platform.pathSeparator).last);
     } on UnsupportedError catch (e) {
       _toast(e.message ?? '不支持的文件格式');
@@ -198,7 +208,10 @@ class _MyWordsPageState extends State<MyWordsPage> {
         title: const Text('翻译完成'),
         content: Text('内置词库补齐 $offline 个，在线翻译 $online 个，'
             '失败 $failed 个（保留原文并标记「待翻译」，可手动补释义）。'),
-        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('知道了'))],
+        actions: [
+          FilledButton(
+              onPressed: () => Navigator.pop(c), child: const Text('知道了'))
+        ],
       ),
     );
   }
@@ -253,9 +266,7 @@ class _MyWordsPageState extends State<MyWordsPage> {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    _all.isEmpty
-                        ? '还没有导入的词。点上方「手动输入」或「导入文件」开始。'
-                        : '没有匹配的词',
+                    _all.isEmpty ? '还没有导入的词。点上方「手动输入」或「导入文件」开始。' : '没有匹配的词',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.grey),
                   ),
@@ -266,7 +277,8 @@ class _MyWordsPageState extends State<MyWordsPage> {
             Expanded(
               child: ListView.builder(
                 itemCount: _shown.length,
-                itemBuilder: (c, i) => UserWordTile(_shown[i], onChanged: _reload),
+                itemBuilder: (c, i) =>
+                    UserWordTile(_shown[i], onChanged: _reload),
               ),
             ),
         ]),
@@ -280,23 +292,23 @@ class UserWordTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
         title: Row(children: [
-          Flexible(
-              child: Text(word.word,
-                  style: const TextStyle(fontWeight: FontWeight.w600))),
+          Expanded(
+            child: PronounceableText(
+              word.word,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
           if (word.phonetic.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(left: 8),
               child: Text('/${word.phonetic}/',
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+                  style: TextStyle(
+                      fontSize: 12, color: Theme.of(context).hintColor)),
             ),
         ]),
         subtitle: Text('${word.firstMeaning}  · ${word.source}',
             maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(
-            icon: const Icon(Icons.volume_up_outlined),
-            onPressed: () => Speaker.speak(word.word),
-          ),
           IconButton(
             icon: const Icon(Icons.delete_outline),
             onPressed: () async {
@@ -308,7 +320,8 @@ class UserWordTile extends StatelessWidget {
         onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
-                builder: (_) => UserWordDetailPage(word: word, onChanged: onChanged))),
+                builder: (_) =>
+                    UserWordDetailPage(word: word, onChanged: onChanged))),
       );
 }
 
@@ -321,7 +334,8 @@ class UserWordDetailPage extends StatefulWidget {
 }
 
 class _UserWordDetailPageState extends State<UserWordDetailPage> {
-  late final TextEditingController _tr = TextEditingController(text: widget.word.translation);
+  late final TextEditingController _tr =
+      TextEditingController(text: widget.word.translation);
   late final TextEditingController _note = TextEditingController();
   late UserWord _w = widget.word;
   bool _fav = false, _busy = false;
@@ -386,7 +400,7 @@ class _UserWordDetailPageState extends State<UserWordDetailPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: Text(_w.word),
+          title: PronounceableText(_w.word),
           actions: [
             IconButton(
               icon: Icon(_fav ? Icons.star : Icons.star_outline,
@@ -399,6 +413,11 @@ class _UserWordDetailPageState extends State<UserWordDetailPage> {
           ],
         ),
         body: ListView(padding: const EdgeInsets.all(16), children: [
+          PronounceableText(
+            _w.word,
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 8),
           Row(children: [
             if (_w.phonetic.isNotEmpty) Text('/${_w.phonetic}/'),
             const Spacer(),
@@ -419,10 +438,14 @@ class _UserWordDetailPageState extends State<UserWordDetailPage> {
                   avatar: Icon(Icons.translate, size: 16), label: Text('待翻译')),
             ),
           const Divider(height: 24),
-          const Text('中文释义（可直接修改）', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('中文释义（可直接修改）',
+              style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          TextField(controller: _tr, maxLines: 5, decoration: const InputDecoration(
-              hintText: '填写中文释义', border: OutlineInputBorder())),
+          TextField(
+              controller: _tr,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                  hintText: '填写中文释义', border: OutlineInputBorder())),
           const SizedBox(height: 8),
           OutlinedButton.icon(
               onPressed: _busy ? null : _translate,
@@ -431,8 +454,11 @@ class _UserWordDetailPageState extends State<UserWordDetailPage> {
           const Divider(height: 24),
           const Text('我的笔记', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          TextField(controller: _note, maxLines: 4, decoration: const InputDecoration(
-              hintText: '笔记、例句…', border: OutlineInputBorder())),
+          TextField(
+              controller: _note,
+              maxLines: 4,
+              decoration: const InputDecoration(
+                  hintText: '笔记、例句…', border: OutlineInputBorder())),
           const SizedBox(height: 12),
           FilledButton(onPressed: _save, child: const Text('保存')),
           const SizedBox(height: 12),

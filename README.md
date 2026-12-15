@@ -1,6 +1,6 @@
 # 安卓应用仓库
 
-本仓库保留原有文件，并提供可直接安装的 **晓寒词典** Android App。v0.2.0 起内置两套开源教材词库，可按「出版社 → 年级 → 册 → 单元」逐级查看。
+本仓库保留原有文件，并提供可直接安装的 **晓寒词典** Android App。v0.6.0 提供全 App 英文发音、任意层级收藏文件夹、六套透明水晶按钮与自定义背景，并可从 App 内检查、下载和安装后续签名版本。
 
 ## 目录
 
@@ -16,26 +16,41 @@
 | `english_learner/lib/importers.dart` / `user_words_page.dart` | 手动导入词表、用户词库页面 |
 | `english_learner/lib/translate_service.dart` | 免费无密钥在线翻译兜底（可注入 client） |
 | `english_learner/assets/icon/app_icon.jpg` | Android 启动图标原图（「晓寒 词典」书本山水图） |
+| `english_learner/assets/backgrounds/default_background.png` | 默认 App 背景图（可换本地相册图片） |
+| `docs/favorites.md` | 收藏、嵌套文件夹、移动、重命名与安全删除说明 |
+| `docs/updates.md` | App 内更新、校验、Git 回退与后续版本发布流程 |
+| `update/latest.json` | App 热更新清单（版本、下载地址、大小与 SHA-256） |
 | `releases/english-learner-v0.1.0.apk` | v0.1.0 已签名 release APK（历史版本） |
+| `releases/english-learner-v0.6.0.apk` | v0.6.0 正式签名 release APK |
 | `.github/workflows/android-english-learner.yml` | push / PR / 手动触发时测试、构建、校验并上传 APK |
 | `xiaohan_duoyun.zip`、`.github/workflows/manual.yml`、`english_learner.zip` | 仓库原有内容，保持不变 |
 
 ## 直接安装
 
-- 历史版本 APK：[`releases/english-learner-v0.1.0.apk`](releases/english-learner-v0.1.0.apk)
-- v0.5.0 由 GitHub Actions 构建，push 后在 Actions 运行的 **Artifacts** 中下载 `english-learner-android-apk`（文件名 `english-learner-v0.5.0.apk`）。
+- 最新正式版：[`releases/english-learner-v0.6.0.apk`](releases/english-learner-v0.6.0.apk)（61,944,202 字节）
+- 校验文件：[`releases/english-learner-v0.6.0.apk.sha256`](releases/english-learner-v0.6.0.apk.sha256)，SHA-256 为 `70ae3615c49e28fc5491a7908a209dc22b775ef840455b185501ff22d1909053`
+- 历史版本：[`releases/english-learner-v0.5.0.apk`](releases/english-learner-v0.5.0.apk)、[`releases/english-learner-v0.1.0.apk`](releases/english-learner-v0.1.0.apk)
 
 ```bash
-adb install -r releases/english-learner-v0.1.0.apk
+adb install -r releases/english-learner-v0.6.0.apk
 ```
 
-应用信息（v0.5.0）：
+应用信息（v0.6.0）：
 
-- 应用名称：**晓寒词典**；包名：`com.xiaohan.english_learner`；版本：`0.5.0`（`versionCode=5`）
+- 应用名称：**晓寒词典**；包名：`com.xiaohan.english_learner`；版本：`0.6.0`（`versionCode=6`）
 - 启动 Activity：`com.xiaohan.english_learner.MainActivity`
 - `minSdk` / `targetSdk` / `compileSdk`：`24` / `36` / `36`
 - 原生 ABI：`arm64-v8a`、`armeabi-v7a`、`x86_64`
-- 离线应用：词典与教材目录随 APK 打包；收藏/标注保存在独立 `user.db`；release 清单不申请 `INTERNET` 权限。发音调用系统 TTS。
+- 核心离线：词典、教材与课程资料随 APK 打包；收藏/标注保存在独立 `user.db`。`INTERNET` 仅用于用户主动触发的在线翻译与更新检查。
+
+## v0.6.0 功能与更新
+
+- **全 App 英语发音**：所有英文正文使用统一可发音文本；喇叭按钮或长按正文可读单词/整句，点正文仍执行原来的查词、选择或列表动作。TTS 无引擎、无英文语言包或调用失败时静默降级。
+- **收藏文件夹**：支持任意层级子文件夹、面包屑返回、移动/移出、同一层重名保护、重命名和确认删除。删除目录会把其中及后代目录里的收藏移回上一级，不会删除收藏；旧版 `fav` 记录升级后留在根目录。
+- **外观设置**：六套水晶配色、圆角/直角、按钮不透明度，底部导航实时生效并持久化；可把本地图片缩放到长边不超过 1600 像素后设为全局背景，也可调背景不透明度或恢复默认。
+- **作者与帮助**：设置 → 关于作者显示 `QQ 710013903`，点按复制号码；设置 → 帮助可看收藏说明。
+- **热更新**：设置 → 检查更新会读取 `update/latest.json`，在用户确认后流式下载签名 APK，核对大小与 SHA-256，再交给 Android 系统安装器覆盖安装。系统会再次核对证书和权限，不静默加载外部 Dart 代码。
+- **Git 回退**：源码、发布 APK 与清单都在 Git 历史中。出现问题时用新 revert 提交恢复源码、提高 `versionCode` 发布修复版；普通安装不能无提示降级旧版。详见 [docs/updates.md](docs/updates.md)。
 
 ## 数据来源与许可
 

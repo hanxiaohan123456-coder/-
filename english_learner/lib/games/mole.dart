@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../models.dart';
+import '../pronounceable_text.dart';
 import '../tts.dart';
 import 'game_common.dart';
 
@@ -50,7 +51,9 @@ class _MoleGameState extends State<MoleGame> {
   void _newRound() {
     _q = widget.pool.question(3);
     final idx = List.generate(9, (i) => i)..shuffle(_rnd);
-    _moles = {for (var i = 0; i < _q.options.length; i++) idx[i]: _q.options[i]};
+    _moles = {
+      for (var i = 0; i < _q.options.length; i++) idx[i]: _q.options[i]
+    };
     _total = max(1.3, 3.0 - _score * 0.08);
     _left = _total;
   }
@@ -113,12 +116,21 @@ class _MoleGameState extends State<MoleGame> {
             Text('❤️' * _lives),
           ]),
           const SizedBox(height: 8),
-          Text(_q.answer.firstMeaning,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
+          PronounceableText(_q.answer.firstMeaning,
+              style:
+                  const TextStyle(fontSize: 30, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          LinearProgressIndicator(value: _moles.isEmpty ? 0 : (_left / _total).clamp(0.0, 1.0)),
+          LinearProgressIndicator(
+              value: _moles.isEmpty ? 0 : (_left / _total).clamp(0.0, 1.0)),
           const SizedBox(height: 4),
-          SizedBox(height: 20, child: Text(_flash, style: const TextStyle(color: Colors.grey))),
+          SizedBox(
+            height: 28,
+            child: PronounceableText(
+              _flash,
+              style: const TextStyle(color: Colors.grey),
+              dense: true,
+            ),
+          ),
           Expanded(
             child: GridView.count(
               crossAxisCount: 3,
@@ -136,18 +148,24 @@ class _MoleGameState extends State<MoleGame> {
                         borderRadius: BorderRadius.circular(24),
                       ),
                       child: _moles.containsKey(i)
-                          ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              const Text('🐹', style: TextStyle(fontSize: 34)),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                                child: FittedBox(
-                                    child: Text(_moles[i]!.word,
-                                        style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600))),
-                              ),
-                            ])
+                          ? Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                  const Text('🐹',
+                                      style: TextStyle(fontSize: 34)),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6),
+                                    child: FittedBox(
+                                        child: PronounceableText(
+                                            _moles[i]!.word,
+                                            style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600),
+                                            dense: true)),
+                                  ),
+                                ])
                           : null,
                     ),
                   ),

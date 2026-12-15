@@ -18,7 +18,8 @@ void main() {
 
   group('CSV 解析', () {
     test('识别中英文表头', () {
-      final w = Importers.fromCsv('word,translation,phonetic\napple,苹果,/ˈæpl/\nbook,书,/bʊk/');
+      final w = Importers.fromCsv(
+          'word,translation,phonetic\napple,苹果,/ˈæpl/\nbook,书,/bʊk/');
       expect(w.length, 2);
       expect(w.first.word, 'apple');
       expect(w.first.translation, '苹果');
@@ -73,7 +74,8 @@ void main() {
   });
 
   test('不支持的格式给出可读提示', () {
-    expect(() => Importers.fromFile('a.xlsx', ''), throwsA(isA<UnsupportedError>()));
+    expect(() => Importers.fromFile('a.xlsx', ''),
+        throwsA(isA<UnsupportedError>()));
     expect(() => Importers.fromFile('a.csv', 'a,1'), returnsNormally);
   });
 }

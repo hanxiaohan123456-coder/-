@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'pages.dart';
+import 'pronounceable_text.dart';
 import 'textbook_catalog.dart';
 
 /// 其余词书：分类（中考/高考/四级…）→ 词书 → 全书词表。
@@ -27,11 +28,14 @@ class _BookLibraryPageState extends State<BookLibraryPage> {
           future: _future,
           builder: (context, snap) {
             if (snap.hasError) {
-              return Center(child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('词书目录加载失败：${snap.error}')));
+              return Center(
+                  child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text('词书目录加载失败：${snap.error}')));
             }
-            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            if (!snap.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
             final cat = snap.data!;
             if (cat.categories.isEmpty) {
               return const Center(child: Text('暂无词书数据'));
@@ -43,7 +47,8 @@ class _BookLibraryPageState extends State<BookLibraryPage> {
                 .toList();
             return ListView(children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: DropdownButtonFormField<String>(
                   isExpanded: true,
                   value: _category,
@@ -53,7 +58,9 @@ class _BookLibraryPageState extends State<BookLibraryPage> {
                     for (final c in cat.categories)
                       DropdownMenuItem(
                           value: c.id,
-                          child: Text('${c.name}（${c.books.length} 本）')),
+                          child: PronounceableText(
+                            '${c.name}（${c.books.length} 本）',
+                          )),
                   ],
                   onChanged: (v) => setState(() => _category = v),
                 ),
@@ -66,14 +73,15 @@ class _BookLibraryPageState extends State<BookLibraryPage> {
               for (final b in books)
                 ListTile(
                   leading: const Icon(Icons.auto_stories_outlined),
-                  title: Text(b.title),
+                  title: PronounceableText(b.title),
                   subtitle: Text('全书 · ${b.count} 词'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
                           builder: (_) => UnitWordListPage(
-                                unit: TextbookUnit(b.id, '全书', cat.bookWords(b)),
+                                unit:
+                                    TextbookUnit(b.id, '全书', cat.bookWords(b)),
                                 title: b.title,
                               ))),
                 ),
