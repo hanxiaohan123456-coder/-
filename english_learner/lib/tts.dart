@@ -5,13 +5,15 @@ class Speaker {
   static final FlutterTts _tts = FlutterTts();
   static bool _ready = false;
 
-  static Future<void> speak(String text, {bool uk = false}) async {
-    if (!_ready) {
-      await _tts.setSpeechRate(0.45);
-      _ready = true;
+  static Future<void> speak(String text, {bool uk = false, double? rate}) async {
+    if (!_ready || rate != null) {
+      await _tts.setSpeechRate(rate ?? 0.45);
+      _ready = rate == null;
     }
     await _tts.setLanguage(uk ? 'en-GB' : 'en-US');
     await _tts.stop();
     await _tts.speak(text);
   }
+
+  static Future<void> stop() => _tts.stop();
 }

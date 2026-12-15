@@ -36,9 +36,28 @@ class TextbookPublisher {
   const TextbookPublisher(this.id, this.name, this.grades);
 }
 
+/// 分类（中考/高考/四级…）下的一本词书；words 为 delta-varint + base64 编码的词 id 序列。
+class WordBook {
+  final String id;
+  final String title;
+  final int count;
+  final String encoded;
+  const WordBook(this.id, this.title, this.count, this.encoded);
+}
+
+class BookCategory {
+  final String id;
+  final String name;
+  final List<WordBook> books;
+  const BookCategory(this.id, this.name, this.books);
+}
+
 class TextbookCatalog {
   final List<TextbookPublisher> publishers;
-  const TextbookCatalog(this.publishers);
+  final List<String> vocab;
+  final List<BookCategory> categories;
+
+  const TextbookCatalog(this.publishers, this.vocab, this.categories);
 
   static Future<TextbookCatalog> load() async {
     final s = await rootBundle.loadString('assets/textbooks.json');
@@ -47,6 +66,18 @@ class TextbookCatalog {
 
   static TextbookCatalog parse(String source) {
     final root = jsonDecode(source) as Map<String, dynamic>;
+    final vocab = (root['vocab'] as List<dynamic>? ?? const []).cast<String>();
+    final categories = (root['categories'] as List<dynamic>? ?? const [])
+        .map((c) {
+          final cm = c as Map<String, dynamic>;
+          final books = (cm['books'] as List<dynamic>? ?? const []).map((b) {
+            final bm = b as Map<String, dynamic>;
+            return WordBook(bm['id'] as String, bm['title'] as String,
+                (bm['count'] as int?) ?? 0, bm['words'] as String);
+          }).toList();
+          return BookCategory(cm['id'] as String, cm['name'] as String, books);
+        })
+        .toList();
     final list = root['publishers'] as List<dynamic>? ?? const [];
     return TextbookCatalog(list.map((p) {
       final pm = p as Map<String, dynamic>;
@@ -68,7 +99,40 @@ class TextbookCatalog {
             (gm['stage'] as String?) ?? '', volumes);
       }).toList();
       return TextbookPublisher(pm['id'] as String, pm['name'] as String, grades);
-    }).toList());
+    }).toList(), vocab, categories);
+  }
+
+  /// delta-varint + base64 解码为词 id，再映射回去重词表。
+  static List<int> decodeIds(String encoded, int count) {
+    if (encoded.isEmpty || count <= 0) return const [];
+    final bytes = base64.decode(encoded);
+    final out = <int>[];
+    var i = 0, prev = 0;
+    while (out.length < count && i < bytes.length) {
+      var delta = 0, shift = 0, byte = 0;
+      do {
+        byte = bytes[i++];
+        delta |= (byte & 0x7F) << shift;
+        shift += 7;
+      } while ((byte & 0x80) != 0 && i < bytes.length);
+      prev += delta;
+      out.add(prev);
+    }
+    return out;
+  }
+
+  List<String> bookWords(WordBook book) => decodeIds(book.encoded, book.count)
+      .where((i) => i >= 0 && i < vocab.length)
+      .map((i) => vocab[i])
+      .toList();
+
+  WordBook? bookById(String id) {
+    for (final c in categories) {
+      for (final b in c.books) {
+        if (b.id == id) return b;
+      }
+    }
+    return null;
   }
 
   List<TextbookGrade> gradesOf(String publisherId) => publishers

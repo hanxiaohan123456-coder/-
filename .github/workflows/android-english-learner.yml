@@ -73,6 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="build/app/outputs/flutter-apk/app-release.apk"
+          VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)"
           SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           BUILD_TOOLS="$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           echo "Using Android build-tools: $BUILD_TOOLS"
@@ -81,16 +82,16 @@ jobs:
           "$BUILD_TOOLS/zipalign" -c 4 "$APK"
           python3 -m zipfile -t "$APK"
           mkdir -p dist
-          cp "$APK" dist/english-learner-v0.3.0.apk
+          cp "$APK" "dist/english-learner-v${VERSION}.apk"
           cd dist
-          sha256sum english-learner-v0.3.0.apk > english-learner-v0.3.0.apk.sha256
+          sha256sum "english-learner-v${VERSION}.apk" > "english-learner-v${VERSION}.apk.sha256"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: english-learner-android-apk
           path: |
-            english_learner/dist/english-learner-v0.3.0.apk
-            english_learner/dist/english-learner-v0.3.0.apk.sha256
+            english_learner/dist/english-learner-v*.apk
+            english_learner/dist/english-learner-v*.apk.sha256
           if-no-files-found: error
           retention-days: 30

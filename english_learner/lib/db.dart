@@ -8,7 +8,7 @@ import 'models.dart';
 class AppDb {
   static late Database _dict; // 词典库（只读，随 App 发布）
   static late Database _user; // 用户库（收藏、标注，词典更新不会丢）
-  static const _dictVersion = 2; // 替换 assets/words.db 后把它 +1
+  static const _dictVersion = 3; // 替换 assets/words.db 后把它 +1
   static final favVersion = ValueNotifier<int>(0);
 
   static Future<void> init() async {

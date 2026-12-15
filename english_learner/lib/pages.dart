@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'book_library_page.dart';
 import 'db.dart';
 import 'games/games_page.dart';
 import 'models.dart';
+import 'shadowing_page.dart';
 import 'textbook_catalog.dart';
 import 'tts.dart';
 import 'user_words_page.dart';
@@ -20,6 +22,26 @@ class HomePage extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const TextbookPage())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.auto_stories_outlined),
+            title: const Text('词书（分类浏览）'),
+            subtitle: const Text('中考 / 高考 / 四六级 / 考研 / 雅思…'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const BookLibraryPage())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.mic_none_outlined),
+            title: const Text('发音跟读练习'),
+            subtitle: const Text('听原音 → 录音 → 回放对比'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              final words = await AppDb.wordsByLevel('primary', limit: 20);
+              if (!context.mounted) return;
+              Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => ShadowingPage(words: words)));
+            },
           ),
           const Divider(height: 1),
           for (final l in levels)
@@ -206,6 +228,19 @@ class _UnitWordListPageState extends State<UnitWordListPage> {
         appBar: AppBar(
           title: Text(widget.title, style: const TextStyle(fontSize: 16)),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.mic_none_outlined),
+              tooltip: '跟读练习',
+              onPressed: _all.isEmpty
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => ShadowingPage(
+                                words: _shown.isNotEmpty ? _shown : _all,
+                                title: '跟读 · ${widget.unit.label}',
+                              ))),
+            ),
             IconButton(
               icon: const Icon(Icons.sports_esports_outlined),
               tooltip: '用本单元单词玩游戏',

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:english_learner/textbook_catalog.dart';
@@ -56,6 +57,64 @@ void main() {
     });
   });
 
+  group('词书去重与分类组织', () {
+    // 与 tools/import_textbooks.py 的 encode_ids 完全对应
+    String encode(ids) {
+      final out = <int>[];
+      var prev = 0;
+      for (final i in ids) {
+        var d = i - prev;
+        prev = i;
+        while (true) {
+          final b = d & 0x7F;
+          d >>= 7;
+          if (d != 0) {
+            out.add(b | 0x80);
+          } else {
+            out.add(b);
+            break;
+          }
+        }
+      }
+      return base64.encode(out);
+    }
+
+    test('delta-varint 编解码往返', () {
+      for (final ids in [
+        [0, 1, 2, 3],
+        [5, 130, 4000, 4001],
+        [0, 127, 128, 16384],
+      ]) {
+        expect(TextbookCatalog.decodeIds(encode(ids), ids.length), ids);
+      }
+      expect(TextbookCatalog.decodeIds('', 5), isEmpty);
+    });
+
+    test('分类 → 词书 → 全书，按 id 映射回词表', () {
+      final fixture = jsonEncode({
+        'version': 2,
+        'vocab': ['apple', 'book', 'cat', 'dog'],
+        'categories': [
+          {
+            'id': 'c1',
+            'name': '中考',
+            'books': [
+              {'id': 'b1_1', 'title': '中考词汇', 'count': 3, 'words': encode([0, 1, 3])},
+              {'id': 'b1_2', 'title': '中考短语', 'count': 2, 'words': encode([1, 2])},
+            ],
+          },
+        ],
+      });
+      final c = TextbookCatalog.parse(fixture);
+      expect(c.categories.map((x) => x.name), ['中考']);
+      expect(c.categories.first.books.length, 2);
+      expect(c.bookWords(c.bookById('b1_1')!), ['apple', 'book', 'dog']);
+      // book 在两本书出现：各自保留归属，词表本身不重复
+      expect(c.bookWords(c.bookById('b1_2')!), ['book', 'cat']);
+      expect(c.vocab.toSet().length, c.vocab.length);
+    });
+  });
+
   group('真实教材库', () {
     test('生成的 textbooks.json 结构正确且可查询', () {
       final file = File('assets/textbooks.json');
@@ -87,6 +146,19 @@ void main() {
           expect(v.units.first.label, '全书');
         }
       }
+
+      // 分类词书：18 个分类、至少 600 本；去重词表无重复（忽略大小写）
+      expect(c.categories.length, greaterThanOrEqualTo(18));
+      final books = c.categories.expand((x) => x.books).toList();
+      expect(books.length, greaterThanOrEqualTo(600));
+      expect(c.vocab.length, greaterThan(80000));
+      expect(c.vocab.map((w) => w.toLowerCase()).toSet().length,
+          c.vocab.length,
+          reason: '词表必须按单词去重');
+      final first = books.first;
+      final names = c.bookWords(first);
+      expect(names.length, first.count);
+      expect(names.every((w) => c.vocab.contains(w)), isTrue);
     });
   });
 }

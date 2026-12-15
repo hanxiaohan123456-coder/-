@@ -252,11 +252,11 @@ def clean_phonetic(v):
     return s.strip('[]/ \t')
 
 
-def add_word(words, en, phonetic, translation, stage):
+def add_word(words, en, phonetic, translation, stage, tag=None):
     en = clean_cell(en).strip()
     if not en or len(en) > 120:
         return
-    tag = STAGE_LEVEL_TAG.get(stage, '')
+    tag = tag if tag is not None else STAGE_LEVEL_TAG.get(stage, '')
     # skip obvious junk rows
     if en.lower() in ('单词', 'word', 'english'):
         return
@@ -284,7 +284,7 @@ def add_word(words, en, phonetic, translation, stage):
             rec['translation'] = clean_cell(translation)
 
 
-def read_xlsx(path, stage, words):
+def read_xlsx(path, stage, words, tag=None):
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     ws = wb.worksheets[0]
     out = []
@@ -309,7 +309,7 @@ def read_xlsx(path, stage, words):
             en = cells[0]
             zh = cells[1] if len(cells) > 1 else ''
             phonetic = ''
-        add_word(words, en, phonetic, zh, stage)
+        add_word(words, en, phonetic, zh, stage, tag)
         out.append(en.strip())
     wb.close()
     return out
@@ -390,11 +390,132 @@ def write_db(path, words, phrases):
 
 
 # --------------------------------------------------------------------------
+# 其余词书（中考/高考/四六级/考研/雅思...）：按分类 → 词书 → 全书 组织。
+# 2,000,000+ 条「词书归属」若按单词名存 JSON 会到几十 MB，因此把全部词条
+# 收进一个去重词表 vocab，每本书只存「按 id 排序后的 delta-varint + base64」。
+# --------------------------------------------------------------------------
+
+CATEGORY_TAG = {
+    '中考': 'zk', '高考': 'gk', '四级': 'cet4', '六级': 'cet6',
+    '考研': 'ky', '托福': 'toefl', '雅思': 'ielts',
+}
+
+
+def encode_ids(ids):
+    """升序 id 列表 -> delta varint -> base64（App 端按同样规则解码）。"""
+    import base64
+    out = bytearray()
+    prev = 0
+    for i in sorted(set(ids)):
+        d = i - prev
+        prev = i
+        while True:
+            b = d & 0x7F
+            d >>= 7
+            if d:
+                out.append(b | 0x80)
+            else:
+                out.append(b)
+                break
+    return base64.b64encode(bytes(out)).decode('ascii')
+
+
+def read_xls(path, words, tag=None):
+    """旧版 .xls：用 xlrd（若不可用则抛异常让调用方跳过并记录）。"""
+    import xlrd
+    stage = 'gk'
+    book = xlrd.open_workbook(path)
+    ws = book.sheet_by_index(0)
+    out = []
+    has_header = ws.nrows > 0 and str(ws.cell_value(0, 0)).strip() == '单词'
+    for r in range(1 if has_header else 0, ws.nrows):
+        en = str(ws.cell_value(r, 0)).strip()
+        if not en:
+            continue
+        if has_header:
+            uk = str(ws.cell_value(r, 1)).strip() if ws.ncols > 1 else ''
+            us = str(ws.cell_value(r, 2)).strip() if ws.ncols > 2 else ''
+            zh = str(ws.cell_value(r, 3)).strip() if ws.ncols > 3 else ''
+        else:
+            uk = us = ''
+            zh = str(ws.cell_value(r, 1)).strip() if ws.ncols > 1 else ''
+        add_word(words, en, us or uk, zh, stage, tag)
+        out.append(en)
+    return out
+
+
+class BookCatalog:
+    def __init__(self):
+        self.categories = {}
+
+    def add(self, category, title, names):
+        self.categories.setdefault(category, {})[title] = names
+
+    def to_json(self, id_of):
+        out = []
+        for ci, (category, books) in enumerate(sorted(self.categories.items()), 1):
+            bj = []
+            for bi, (title, names) in enumerate(sorted(books.items()), 1):
+                ids = sorted({id_of[n.lower()] for n in names if n.lower() in id_of})
+                bj.append({
+                    'id': 'b%d_%d' % (ci, bi),
+                    'title': title,
+                    'count': len(ids),
+                    'words': encode_ids(ids),
+                })
+            out.append({'id': 'c%d' % ci, 'name': category, 'books': bj})
+        return out
+
+
+def scan_other_books(root, words):
+    """扫描除教材外的全部词书；单个文件失败只记录并跳过。"""
+    cat = BookCatalog()
+    stats = {'books': 0, 'skipped': 0, 'rows': 0, 'categories': {}}
+    files = []
+    for dirpath, dirs, fs in os.walk(root):
+        if '.git' in dirpath.split(os.sep):
+            continue
+        for f in fs:
+            if not f.lower().endswith(('.xlsx', '.xls')):
+                continue
+            full = os.path.join(dirpath, f)
+            rel = os.path.relpath(full, root)
+            if rel.startswith('1.全国各大教材版本中小学同步' + os.sep):
+                continue
+            files.append((rel, full))
+    for rel, full in sorted(files):
+        top = rel.split(os.sep)[0]
+        category = re.sub(r'^\d+\.', '', top).strip()
+        # 子目录里的书：标题带上子目录名以免同名冲突
+        parts = rel.split(os.sep)
+        title = os.path.splitext(parts[-1])[0]
+        if len(parts) > 2:
+            title = ' / '.join(parts[1:-1]) + ' / ' + title
+        try:
+            tag = next((t for c, t in CATEGORY_TAG.items() if c in category), '')
+            if full.lower().endswith('.xls'):
+                names = read_xls(full, words, tag)
+            else:
+                names = read_xlsx(full, 'primary', words, tag)
+            # 覆盖该书的学段标签（read_xlsx 只用 stage，不影响去重）
+            cat.add(category, title, names)
+            stats['books'] += 1
+            stats['rows'] += len(names)
+            stats['categories'][category] = stats['categories'].get(category, 0) + 1
+        except Exception as e:
+            stats['skipped'] += 1
+            print('  SKIP %s: %s' % (rel, repr(e)[:100]), flush=True)
+    return cat, stats
+
+
+# --------------------------------------------------------------------------
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--english-root', required=True, help='kksy-s/English checkout')
     ap.add_argument('--pep-root', required=True, help='cyforkk/pep-english-words checkout')
+    ap.add_argument('--all-books-root', default=None,
+                    help='optional: full kksy-s/English checkout to import all remaining books')
     ap.add_argument('--out-db', default=os.path.join(ASSETS, 'words.db'))
     ap.add_argument('--out-catalog', default=os.path.join(ASSETS, 'textbooks.json'))
     a = ap.parse_args()
@@ -431,8 +552,20 @@ def main():
 
     pep_books = read_pep(a.pep_root, words, catalog)
 
+    extra_stats = None
+    if a.all_books_root:
+        book_cat, extra_stats = scan_other_books(a.all_books_root, words)
+    else:
+        book_cat = BookCatalog()
+
     nwords = write_db(a.out_db, words, phrases)
     cat = catalog.to_json()
+    cat['version'] = 2
+    # 去重词表：键为小写，值为首次出现的原始拼写；每本书只存 id 序列
+    vocab_keys = sorted(words.keys())
+    id_of = {w: i for i, w in enumerate(vocab_keys)}
+    cat['vocab'] = [words[w]['word'] for w in vocab_keys]
+    cat['categories'] = book_cat.to_json(id_of)
     with open(a.out_catalog, 'w', encoding='utf-8') as fh:
         json.dump(cat, fh, ensure_ascii=False, separators=(',', ':'))
 
@@ -446,6 +579,9 @@ def main():
     print(f'catalog      = {npub} publishers / {ngrade} grades / {nvol} volumes / {nunit} units')
     print(f'words.db     = {os.path.getsize(a.out_db)//1024} KB')
     print(f'textbooks.json = {os.path.getsize(a.out_catalog)//1024} KB')
+    if extra_stats:
+        print(f'other books  = {extra_stats["books"]}  skipped = {extra_stats["skipped"]}')
+        print(f'other rows   = {extra_stats["rows"]}  categories = {extra_stats["categories"]}')
 
 
 if __name__ == '__main__':
