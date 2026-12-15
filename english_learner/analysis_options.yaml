@@ -1,0 +1,14 @@
+# Static analysis configuration for the Flutter app.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+  errors:
+    # The supplied v0.1 source imports package:flutter/material.dart, which
+    # Flutter 3.50 still supports but marks deprecated in favour of material_ui.
+    deprecated_member_use: ignore
+
+linter:
+  rules:
