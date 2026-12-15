@@ -34,3 +34,6 @@ __pycache__/
 
 # Keep the Android app lockfile for reproducible builds.
 !english_learner/pubspec.lock
+
+# Local build logs (not part of the deliverable).
+english_learner/build_log.txt

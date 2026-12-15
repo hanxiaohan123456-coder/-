@@ -3,6 +3,13 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// 每局血量的三档预设（10 / 50 / 100），所有游戏共用。
+const gameHealthOptions = <int>[10, 50, 100];
+
+/// 雷霆战机速度倍率的允许范围。
+const fighterSpeedMin = 0.5;
+const fighterSpeedMax = 2.0;
+
 abstract class SettingsStorage {
   Future<String?> read();
   Future<void> write(String value);
@@ -47,6 +54,10 @@ class AppSettings extends ChangeNotifier {
   double _buttonOpacity = 0.82;
   double _backgroundOpacity = 0.42;
   String? _customBackgroundPath;
+  int _gameHealth = gameHealthOptions[1];
+  double _fighterPlaneSpeed = 1.0;
+  double _fighterEnemySpeed = 1.0;
+  double _fighterBulletSpeed = 1.0;
 
   AppSettings._(this._storage);
 
@@ -59,6 +70,10 @@ class AppSettings extends ChangeNotifier {
   double get buttonOpacity => _buttonOpacity;
   double get backgroundOpacity => _backgroundOpacity;
   String? get customBackgroundPath => _customBackgroundPath;
+  int get gameHealth => _gameHealth;
+  double get fighterPlaneSpeed => _fighterPlaneSpeed;
+  double get fighterEnemySpeed => _fighterEnemySpeed;
+  double get fighterBulletSpeed => _fighterBulletSpeed;
 
   Future<void> load() async {
     try {
@@ -71,6 +86,10 @@ class AppSettings extends ChangeNotifier {
       final buttonAlpha = map['buttonOpacity'];
       final backgroundAlpha = map['backgroundOpacity'];
       final path = map['customBackgroundPath'];
+      final health = map['gameHealth'];
+      final planeSpeed = map['fighterPlaneSpeed'];
+      final enemySpeed = map['fighterEnemySpeed'];
+      final bulletSpeed = map['fighterBulletSpeed'];
       _buttonPalette =
           palette is int && palette >= 0 && palette < 6 ? palette : 0;
       _roundedButtons = rounded is bool ? rounded : true;
@@ -82,6 +101,12 @@ class AppSettings extends ChangeNotifier {
       );
       _customBackgroundPath =
           path is String && path.trim().isNotEmpty ? path : null;
+      _gameHealth = health is int && gameHealthOptions.contains(health)
+          ? health
+          : gameHealthOptions[1];
+      _fighterPlaneSpeed = _clampSpeed(planeSpeed, 1.0);
+      _fighterEnemySpeed = _clampSpeed(enemySpeed, 1.0);
+      _fighterBulletSpeed = _clampSpeed(bulletSpeed, 1.0);
       notifyListeners();
     } catch (_) {
       // 存储损坏时用默认外观启动，不影响词库和收藏。
@@ -133,12 +158,48 @@ class AppSettings extends ChangeNotifier {
     await _save();
   }
 
+  Future<void> setGameHealth(int value) async {
+    if (!gameHealthOptions.contains(value) || value == _gameHealth) return;
+    _gameHealth = value;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> setFighterPlaneSpeed(double value) async {
+    await _setSpeed(() => _fighterPlaneSpeed, (v) => _fighterPlaneSpeed = v, value);
+  }
+
+  Future<void> setFighterEnemySpeed(double value) async {
+    await _setSpeed(() => _fighterEnemySpeed, (v) => _fighterEnemySpeed = v, value);
+  }
+
+  Future<void> setFighterBulletSpeed(double value) async {
+    await _setSpeed(
+        () => _fighterBulletSpeed, (v) => _fighterBulletSpeed = v, value);
+  }
+
+  Future<void> _setSpeed(
+    double Function() read,
+    void Function(double) write,
+    double value,
+  ) async {
+    final next = _clampSpeed(value, read());
+    if (next == read()) return;
+    write(next);
+    notifyListeners();
+    await _save();
+  }
+
   Map<String, Object?> toJson() => {
         'buttonPalette': _buttonPalette,
         'roundedButtons': _roundedButtons,
         'buttonOpacity': _buttonOpacity,
         'backgroundOpacity': _backgroundOpacity,
         'customBackgroundPath': _customBackgroundPath,
+        'gameHealth': _gameHealth,
+        'fighterPlaneSpeed': _fighterPlaneSpeed,
+        'fighterEnemySpeed': _fighterEnemySpeed,
+        'fighterBulletSpeed': _fighterBulletSpeed,
       };
 
   Future<void> _save() async {
@@ -151,3 +212,7 @@ class AppSettings extends ChangeNotifier {
 }
 
 double _clamp01(num value) => value.toDouble().clamp(0.0, 1.0).toDouble();
+
+double _clampSpeed(Object? value, double fallback) => value is num
+    ? value.toDouble().clamp(fighterSpeedMin, fighterSpeedMax).toDouble()
+    : fallback;

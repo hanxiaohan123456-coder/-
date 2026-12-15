@@ -1,6 +1,6 @@
 # 安卓应用仓库
 
-本仓库保留原有文件，并提供可直接安装的 **晓寒词典** Android App。v0.6.0 提供全 App 英文发音、任意层级收藏文件夹、六套透明水晶按钮与自定义背景，并可从 App 内检查、下载和安装后续签名版本。
+本仓库保留原有文件，并提供可直接安装的 **晓寒词典** Android App。v0.7.0 在 v0.6.0（全 App 英文发音、任意层级收藏文件夹、六套透明水晶按钮与自定义背景、应用内热更新）基础上，为四个单词游戏补齐无限提示、错误音效、单词音标、每局血量（10/50/100 三档可调）、雷霆战机速度与打字解锁玩法，并提供一键分享到微信/QQ/抖音（含降级）、全屏背景与居中底部导航。
 
 ## 目录
 
@@ -21,7 +21,8 @@
 | `docs/updates.md` | App 内更新、校验、Git 回退与后续版本发布流程 |
 | `update/latest.json` | App 热更新清单（版本、下载地址、大小与 SHA-256） |
 | `releases/english-learner-v0.1.0.apk` | v0.1.0 已签名 release APK（历史版本） |
-| `releases/english-learner-v0.6.0.apk` | v0.6.0 正式签名 release APK |
+| `releases/english-learner-v0.6.0.apk` | v0.6.0 正式签名 release APK（历史版本） |
+| `releases/english-learner-v0.7.0.apk` | v0.7.0 正式签名 release APK |
 | `.github/workflows/android-english-learner.yml` | push / PR / 手动触发时测试、构建、校验并上传 APK |
 | `xiaohan_duoyun.zip`、`.github/workflows/manual.yml`、`english_learner.zip` | 仓库原有内容，保持不变 |
 
@@ -37,7 +38,7 @@ adb install -r releases/english-learner-v0.6.0.apk
 
 应用信息（v0.6.0）：
 
-- 应用名称：**晓寒词典**；包名：`com.xiaohan.english_learner`；版本：`0.6.0`（`versionCode=6`）
+- 应用名称：**晓寒词典**；包名：`com.xiaohan.english_learner`；版本：`0.7.0`（`versionCode=7`）
 - 启动 Activity：`com.xiaohan.english_learner.MainActivity`
 - `minSdk` / `targetSdk` / `compileSdk`：`24` / `36` / `36`
 - 原生 ABI：`arm64-v8a`、`armeabi-v7a`、`x86_64`
@@ -51,6 +52,18 @@ adb install -r releases/english-learner-v0.6.0.apk
 - **作者与帮助**：设置 → 关于作者显示 `QQ 710013903`，点按复制号码；设置 → 帮助可看收藏说明。
 - **热更新**：设置 → 检查更新会读取 `update/latest.json`，在用户确认后流式下载签名 APK，核对大小与 SHA-256，再交给 Android 系统安装器覆盖安装。系统会再次核对证书和权限，不静默加载外部 Dart 代码。
 - **Git 回退**：源码、发布 APK 与清单都在 Git 历史中。出现问题时用新 revert 提交恢复源码、提高 `versionCode` 发布修复版；普通安装不能无提示降级旧版。详见 [docs/updates.md](docs/updates.md)。
+
+## v0.7.0 功能与更新
+
+- **无限提示**：四个游戏（雷霆战机、青蛙过河、单词俄罗斯方块、打地鼠）都新增「提示」按钮，不限次数直接给出答案单词、音标和释义；打地鼠/青蛙/雷霆战机的提示也可点喇叭朗读。
+- **错误音效**：选错或漏答时播放内置离线提示音（`assets/sounds/error.wav`，随 APK 打包），无需网络；无音频引擎时静默降级。
+- **全部单词显示音标**：地鼠、荷叶、敌机和答题选项在英文下方以 `/.../` 显示音标（词库无音标时不占位）。
+- **每局制与可调血条**：四款游戏统一为每局制，血量耗尽本局结束；设置 → 游戏设置里血量三档可选 **10 / 50 / 100**，选错扣 1 点血，界面显示带数值的血条。通关/失败可一键分享本局成绩。
+- **雷霆战机玩法调整**：看中文后在输入框输入正确英文单词才会「解锁」战机并自动发射子弹；未输入或输入错误时战机显示为锁定状态、不启动也不开火。设置里可分别调节战机移动、敌机下落、子弹飞行速度（0.5x–2.0x）。
+- **一键分享**：设置 → 一键分享可分别分享到微信、QQ、抖音，并附系统分享入口。原生层优先拉起对应 App；未安装或该 App 不支持纯文本分享时降级为系统分享面板，仍不可用则复制文案到剪贴板并提示。抖音不支持直接分享纯文本，按此规则降级。
+- **文案统一**：「大地鼠」全部改为「打地鼠」（标题、说明、注释）。
+- **界面**：底部导航图标改为水平居中成组（宽屏不拉散、窄屏自适应）；启用 edge-to-edge 并将状态栏/导航栏设为透明，背景图全屏铺底，去掉顶部状态栏白边（按主人纠正：是顶部，不是底部）。
+- **任务栏图标居中的结论**：本需求按「App 内底部导航图标居中对齐」实现；若指 Windows 系统任务栏图标居中，那是操作系统桌面行为，不属于 Android App 可控制范围，故不在本 App 内处理。
 
 ## 数据来源与许可
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'app_settings.dart';
 import 'background_surface.dart';
 import 'crystal_theme.dart';
@@ -9,6 +10,13 @@ import 'user_words_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 全屏铺底：内容（含背景图）延伸到状态栏后面，去掉顶部状态栏白边。
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarContrastEnforced: false,
+  ));
   await AppDb.init();
   await AppSettings.instance.load();
   runApp(const App());
@@ -47,6 +55,8 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: AppSettings.instance,
         builder: (context, _) => Scaffold(
+          backgroundColor: Colors.transparent,
+          extendBody: true,
           body: IndexedStack(index: _i, children: const [
             HomePage(),
             SearchPage(),
@@ -85,22 +95,28 @@ class _CrystalNavigation extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 5, 6, 7),
+        // 底部间距交给 SafeArea 处理手势导航区，不再额外留白。
+        padding: const EdgeInsets.fromLTRB(6, 5, 6, 0),
         child: Row(
+          // 导航图标整体水平居中，窄屏自适应收缩、宽屏不拉散。
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             for (var i = 0; i < _items.length; i++)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: CrystalButton(
-                    label: _items[i].$2,
-                    icon: _items[i].$1,
-                    palette: palette,
-                    opacity: settings.buttonOpacity,
-                    rounded: settings.roundedButtons,
-                    active: selected == i,
-                    onTap: () => onSelected(i),
-                    minHeight: 54,
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 108),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: CrystalButton(
+                      label: _items[i].$2,
+                      icon: _items[i].$1,
+                      palette: palette,
+                      opacity: settings.buttonOpacity,
+                      rounded: settings.roundedButtons,
+                      active: selected == i,
+                      onTap: () => onSelected(i),
+                      minHeight: 54,
+                    ),
                   ),
                 ),
               ),

@@ -17,8 +17,9 @@ class _FrogGameState extends State<FrogGame> {
   late List<Question> _qs;
   late List<int> _chosen;
   final _wrong = <int>{};
-  int _row = 0, _lives = 3, _score = 0, _frogCol = 1;
+  int _row = 0, _health = gameHealthMax, _score = 0, _frogCol = 1;
   bool _over = false;
+  String _hint = '';
 
   @override
   void initState() {
@@ -31,17 +32,23 @@ class _FrogGameState extends State<FrogGame> {
     _chosen = List.filled(rows, -1);
     _wrong.clear();
     _row = 0;
-    _lives = 3;
+    _health = gameHealthMax;
     _score = 0;
     _frogCol = 1;
     _over = false;
+    _hint = '';
+  }
+
+  void _showHint() {
+    if (_over || _row >= rows) return;
+    setState(() => _hint = hintText(_qs[_row]));
+    Speaker.speak(_qs[_row].answer.word);
   }
 
   void _tap(int j) {
     if (_over || _row >= rows) return;
     final q = _qs[_row];
     final Word w = q.options[j];
-    if (_wrong.contains(j)) return;
     if (w.word == q.answer.word) {
       Speaker.speak(w.word);
       setState(() {
@@ -50,39 +57,52 @@ class _FrogGameState extends State<FrogGame> {
         _score += 10;
         _row++;
         _wrong.clear();
+        _hint = '';
       });
       if (_row >= rows) {
         _over = true;
         showGameOver(context,
             title: '成功过河！',
-            summary: '得分：$_score',
+            summary: '本局得分：$_score',
+            shareText: '我在「青蛙过河」本局拿到 $_score 分，成功过河！',
             onRestart: () => setState(_reset));
       }
     } else {
       setState(() {
         _wrong.add(j);
-        _lives--;
+        _health -= gameWrongDamage;
       });
-      if (_lives <= 0) {
+      playWrong();
+      if (_health <= 0) {
         _over = true;
         showGameOver(context,
             title: '青蛙掉进水里了',
-            summary: '得分：$_score',
+            summary: '本局得分：$_score',
+            shareText: '我在「青蛙过河」本局拿到 $_score 分。',
             onRestart: () => setState(_reset));
       }
     }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('青蛙过河')),
+  Widget build(BuildContext context) => GameScaffold(
+        title: '青蛙过河',
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.lightbulb_outline),
+            tooltip: '无限提示',
+            onPressed: _showHint,
+          ),
+        ],
         body: Column(children: [
           _Hud(
               score: _score,
-              lives: _lives,
+              health: _health,
+              max: gameHealthMax,
               prompt: _row < rows
                   ? '跳到：${_qs[_row].answer.firstMeaning}'
-                  : '成功过河！'),
+                  : '成功过河！',
+              hint: _hint),
           Expanded(
             child: LayoutBuilder(builder: (context, cons) {
               const bankH = 60.0;
@@ -119,15 +139,23 @@ class _FrogGameState extends State<FrogGame> {
                                     : Colors.green.shade400),
                             borderRadius: BorderRadius.circular(rowH),
                           ),
-                          child: PronounceableText(
-                            (i == _row || (i < _row && _chosen[i] == j))
-                                ? _qs[i].options[j].word
-                                : '',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 16),
-                            dense: true,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              PronounceableText(
+                                (i == _row || (i < _row && _chosen[i] == j))
+                                    ? _qs[i].options[j].word
+                                    : '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 16),
+                                dense: true,
+                              ),
+                              if (i == _row || (i < _row && _chosen[i] == j))
+                                WordPhonetic(_qs[i].options[j],
+                                    color: Colors.green.shade900),
+                            ],
                           ),
                         ),
                       ),
@@ -148,9 +176,17 @@ class _FrogGameState extends State<FrogGame> {
 
 class _Hud extends StatelessWidget {
   final int score;
-  final int? lives;
+  final int health;
+  final int max;
   final String prompt;
-  const _Hud({required this.score, this.lives, required this.prompt});
+  final String hint;
+  const _Hud({
+    required this.score,
+    required this.health,
+    required this.max,
+    required this.prompt,
+    required this.hint,
+  });
 
   @override
   Widget build(BuildContext context) => Container(
@@ -161,12 +197,9 @@ class _Hud extends StatelessWidget {
           Row(children: [
             Text('得分 $score',
                 style: const TextStyle(fontWeight: FontWeight.bold)),
-            const Spacer(),
-            if (lives != null)
-              for (var i = 0; i < 3; i++)
-                Icon(i < lives! ? Icons.favorite : Icons.favorite_border,
-                    color: Colors.red, size: 20),
           ]),
+          const SizedBox(height: 6),
+          GameHealthBar(health: health, max: max),
           const SizedBox(height: 6),
           PronounceableText(prompt,
               textAlign: TextAlign.center,
@@ -174,6 +207,16 @@ class _Hud extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style:
                   const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          if (hint.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: PronounceableText(hint,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 13, color: Colors.brown)),
+            ),
         ]),
       );
 }

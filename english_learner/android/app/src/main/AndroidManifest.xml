@@ -60,5 +60,9 @@
         <intent>
             <action android:name="android.speech.RecognitionService"/>
         </intent>
+        <!-- 一键分享需要在 targetSdk 36 下能查询到这些 App。 -->
+        <package android:name="com.tencent.mm"/>
+        <package android:name="com.tencent.mobileqq"/>
+        <package android:name="com.ss.android.ugc.aweme"/>
     </queries>
 </manifest>

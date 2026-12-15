@@ -14,6 +14,10 @@ void main() {
       expect(settings.buttonOpacity, 0.82);
       expect(settings.backgroundOpacity, 0.42);
       expect(settings.customBackgroundPath, isNull);
+      expect(settings.gameHealth, 50);
+      expect(settings.fighterPlaneSpeed, 1.0);
+      expect(settings.fighterEnemySpeed, 1.0);
+      expect(settings.fighterBulletSpeed, 1.0);
     });
 
     test('配色、形状、透明度、背景路径重启后保留', () async {

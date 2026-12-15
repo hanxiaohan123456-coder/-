@@ -6,6 +6,7 @@ import 'app_settings.dart';
 import 'background_image.dart';
 import 'background_surface.dart';
 import 'crystal_theme.dart';
+import 'share_service.dart';
 import 'update_page.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -239,6 +240,64 @@ class _SettingsPageState extends State<SettingsPage> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const Divider(height: 36),
+              const _SectionTitle('游戏设置'),
+              Text(
+                '所有游戏均为每局制：血量耗尽本局结束；无限提示随时可用。雷霆战机需输入正确单词才会启动并开火。',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 10),
+              const Text('每局血量（三档可调）',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Row(children: [
+                for (final hp in gameHealthOptions)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: CrystalButton(
+                        label: '$hp 血',
+                        icon: settings.gameHealth == hp
+                            ? Icons.check_rounded
+                            : Icons.favorite_border,
+                        palette: palette,
+                        opacity: settings.buttonOpacity,
+                        rounded: settings.roundedButtons,
+                        active: settings.gameHealth == hp,
+                        onTap: () => settings.setGameHealth(hp),
+                        minHeight: 46,
+                      ),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 14),
+              const Text('雷霆战机速度',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              _SpeedSlider(
+                label: '战机移动',
+                value: settings.fighterPlaneSpeed,
+                onChanged: settings.setFighterPlaneSpeed,
+              ),
+              _SpeedSlider(
+                label: '敌机下落',
+                value: settings.fighterEnemySpeed,
+                onChanged: settings.setFighterEnemySpeed,
+              ),
+              _SpeedSlider(
+                label: '子弹飞行',
+                value: settings.fighterBulletSpeed,
+                onChanged: settings.setFighterBulletSpeed,
+              ),
+              const Divider(height: 36),
+              const _SectionTitle('一键分享'),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.share),
+                title: const Text('分享到微信 / QQ / 抖音'),
+                subtitle: const Text('优先打开对应 App，未安装时降级为系统分享'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => showShareSheet(context),
+              ),
+              const Divider(height: 36),
               const _SectionTitle('帮助'),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -314,6 +373,39 @@ class _SliderLabel extends StatelessWidget {
         ),
         Text('${(value * 100).round()}%'),
       ]);
+}
+
+class _SpeedSlider extends StatelessWidget {
+  final String label;
+  final double value;
+  final ValueChanged<double> onChanged;
+  const _SpeedSlider({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Expanded(
+              child: Text(label,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            Text('${value.toStringAsFixed(1)}x'),
+          ]),
+          Slider(
+            value: value,
+            min: fighterSpeedMin,
+            max: fighterSpeedMax,
+            divisions: 15,
+            label: '${value.toStringAsFixed(1)}x',
+            onChanged: onChanged,
+          ),
+        ],
+      );
 }
 
 class FavoriteHelpPage extends StatelessWidget {

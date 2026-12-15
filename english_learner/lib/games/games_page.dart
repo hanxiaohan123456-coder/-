@@ -68,7 +68,7 @@ class _GamesPageState extends State<GamesPage> {
           _card('🐸', '青蛙过河', '选对单词，青蛙跳一步，连跳 10 步过河', (p) => FrogGame(pool: p)),
           _card('🧱', '单词俄罗斯方块', '消行后答题，答对加分，答错升起方块行',
               (p) => TetrisGame(pool: p)),
-          _card('🐹', '大地鼠', '看中文，点击举着正确单词的地鼠', (p) => MoleGame(pool: p)),
+          _card('🐹', '打地鼠', '看中文，点击举着正确单词的地鼠', (p) => MoleGame(pool: p)),
         ]),
       );
 }

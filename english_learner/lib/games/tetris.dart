@@ -6,7 +6,7 @@ import '../tts.dart';
 import 'game_common.dart';
 
 /// 俄罗斯方块单词版：经典玩法，消行后要答一道单词题。
-/// 答对：额外加分；答错：底部多出一行垃圾行。
+/// 答对：额外加分；答错：底部多出一行垃圾行并扣血。血量耗尽本局结束。
 class TetrisGame extends StatefulWidget {
   final GamePool pool;
   const TetrisGame({super.key, required this.pool});
@@ -81,6 +81,7 @@ class _TetrisGameState extends State<TetrisGame>
   late List<List<int>> _board;
   List<List<int>> _cells = [];
   int _shape = 0, _pr = 0, _pc = 4, _score = 0, _lines = 0;
+  int _health = gameHealthMax;
   double _acc = 0;
   bool _paused = false, _over = false;
   final _rnd = Random();
@@ -102,6 +103,7 @@ class _TetrisGameState extends State<TetrisGame>
     _board = List.generate(_rows, (_) => List.filled(_cols, 0));
     _score = 0;
     _lines = 0;
+    _health = gameHealthMax;
     _acc = 0;
     _paused = false;
     _over = false;
@@ -129,7 +131,10 @@ class _TetrisGameState extends State<TetrisGame>
     if (_over) return;
     _over = true;
     _ticker.stop();
-    showGameOver(context, title: '游戏结束', summary: '得分：$_score', onRestart: () {
+    showGameOver(context,
+        title: '本局结束',
+        summary: '本局得分：$_score',
+        shareText: '我在「单词俄罗斯方块」本局拿到 $_score 分！', onRestart: () {
       setState(_reset);
       _last = Duration.zero;
       _ticker.start();
@@ -216,27 +221,50 @@ class _TetrisGameState extends State<TetrisGame>
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text('消除 $lines 行！答题有奖励'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          PronounceableText(
-            q.answer.firstMeaning,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 12),
-          for (final w in q.options)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                    onPressed: () =>
-                        Navigator.pop(ctx, w.word == q.answer.word),
-                    child: PronounceableText(w.word)),
+      builder: (ctx) {
+        var showHint = false;
+        return StatefulBuilder(builder: (dctx, setDialogState) {
+          return AlertDialog(
+            title: Text('消除 $lines 行！答题有奖励'),
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
+              PronounceableText(
+                q.answer.firstMeaning,
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
-            ),
-        ]),
-      ),
+              if (showHint) ...[
+                const SizedBox(height: 8),
+                PronounceableText(hintText(q),
+                    style: const TextStyle(
+                        fontSize: 13, color: Colors.brown)),
+              ],
+              const SizedBox(height: 12),
+              for (final w in q.options)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                        onPressed: () =>
+                            Navigator.pop(dctx, w.word == q.answer.word),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            PronounceableText(w.word),
+                            WordPhonetic(w),
+                          ],
+                        )),
+                  ),
+                ),
+            ]),
+            actions: [
+              TextButton(
+                onPressed: () => setDialogState(() => showHint = true),
+                child: const Text('提示（不限次）'),
+              ),
+            ],
+          );
+        });
+      },
     );
     if (!mounted) return;
     final msg = ScaffoldMessenger.of(context);
@@ -245,10 +273,13 @@ class _TetrisGameState extends State<TetrisGame>
       Speaker.speak(q.answer.word);
       msg.showSnackBar(SnackBar(content: Text('答对了！+${lines * 50}')));
     } else {
+      _health -= gameWrongDamage;
+      playWrong();
       _addGarbage();
       msg.showSnackBar(SnackBar(
           content: PronounceableText(
               '答错了：${q.answer.word} = ${q.answer.firstMeaning}，底部多了一行')));
+      if (_health <= 0) _gameOver();
     }
   }
 
@@ -263,11 +294,15 @@ class _TetrisGameState extends State<TetrisGame>
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('俄罗斯方块·单词版')),
+  Widget build(BuildContext context) => GameScaffold(
+        title: '俄罗斯方块·单词版',
         body: Column(children: [
           _Hud(
-              score: _score, extra: '已消 $_lines 行', prompt: '消行后答题：对了加分，错了加一行'),
+              score: _score,
+              health: _health,
+              max: gameHealthMax,
+              extra: '已消 $_lines 行',
+              prompt: '消行后答题：对了加分，错了加一行并扣血'),
           Expanded(
             child: Center(
               child: AspectRatio(
@@ -348,9 +383,17 @@ class _BoardPainter extends CustomPainter {
 
 class _Hud extends StatelessWidget {
   final int score;
+  final int health;
+  final int max;
   final String? extra;
   final String prompt;
-  const _Hud({required this.score, this.extra, required this.prompt});
+  const _Hud({
+    required this.score,
+    required this.health,
+    required this.max,
+    this.extra,
+    required this.prompt,
+  });
 
   @override
   Widget build(BuildContext context) => Container(
@@ -364,6 +407,8 @@ class _Hud extends StatelessWidget {
             const Spacer(),
             if (extra != null) Text(extra!),
           ]),
+          const SizedBox(height: 6),
+          GameHealthBar(health: health, max: max),
           const SizedBox(height: 6),
           PronounceableText(prompt,
               textAlign: TextAlign.center,
