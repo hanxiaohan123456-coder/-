@@ -1,8 +1,8 @@
 {
-  "versionName": "0.6.0",
-  "versionCode": 6,
-  "apkUrl": "https://raw.githubusercontent.com/hanxiaohan123456-coder/-/main/releases/english-learner-v0.6.0.apk",
-  "sha256": "70ae3615c49e28fc5491a7908a209dc22b775ef840455b185501ff22d1909053",
-  "sizeBytes": 61944202,
-  "notes": "全 App 英语单词与整句发音；任意层级收藏文件夹；透明水晶按钮与自定义背景；设置页和作者 QQ；应用内检查更新。"
+  "versionName": "0.7.0",
+  "versionCode": 7,
+  "apkUrl": "https://raw.githubusercontent.com/hanxiaohan123456-coder/-/main/releases/english-learner-v0.7.0.apk",
+  "sha256": "ea881077b7349d6bf91f320aa8f88385162592e7066966db039a830b1b3122ad",
+  "sizeBytes": 62092665,
+  "notes": "游戏体验升级：打地鼠改名、全游戏音标、无限提示、选错音效、血条 10/50/100 可调；雷霆战机速度可调且正确单词才开火；去掉顶部白边、背景全屏；微信/QQ/抖音一键分享；更换新图标。"
 }
