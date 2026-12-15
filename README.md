@@ -9,7 +9,9 @@
 | `english_learner/` | Flutter 工程（Android 已配置完整），含词库导入脚本与测试 |
 | `english_learner/assets/words.db` | 词典库（原有 8 个分级标签 + 教材词条，按 word 去重） |
 | `english_learner/assets/textbooks.json` | 教材目录：出版社 → 年级 → 册 → 单元 → 单词 |
+| `english_learner/assets/materials.json` | 人教版初中英语离线资料：课文、重点、语法、练习与范文 |
 | `english_learner/tools/import_textbooks.py` | 可重复执行的教材词库导入脚本 |
+| `english_learner/tools/import_materials.py` | 可重复执行的 `english-materials` 课程资料导入脚本 |
 | `english_learner/tools/build_db.py` | 原有示例/ECDICT 建库脚本 |
 | `english_learner/lib/importers.dart` / `user_words_page.dart` | 手动导入词表、用户词库页面 |
 | `english_learner/lib/translate_service.dart` | 免费无密钥在线翻译兜底（可注入 client） |
@@ -21,15 +23,15 @@
 ## 直接安装
 
 - 历史版本 APK：[`releases/english-learner-v0.1.0.apk`](releases/english-learner-v0.1.0.apk)
-- v0.3.0 由 GitHub Actions 构建，push 后在 Actions 运行的 **Artifacts** 中下载 `english-learner-android-apk`（文件名 `english-learner-v0.3.0.apk`）。
+- v0.5.0 由 GitHub Actions 构建，push 后在 Actions 运行的 **Artifacts** 中下载 `english-learner-android-apk`（文件名 `english-learner-v0.5.0.apk`）。
 
 ```bash
 adb install -r releases/english-learner-v0.1.0.apk
 ```
 
-应用信息（v0.3.0）：
+应用信息（v0.5.0）：
 
-- 应用名称：**晓寒词典**；包名：`com.xiaohan.english_learner`；版本：`0.3.0`（`versionCode=3`）
+- 应用名称：**晓寒词典**；包名：`com.xiaohan.english_learner`；版本：`0.5.0`（`versionCode=5`）
 - 启动 Activity：`com.xiaohan.english_learner.MainActivity`
 - `minSdk` / `targetSdk` / `compileSdk`：`24` / `36` / `36`
 - 原生 ABI：`arm64-v8a`、`armeabi-v7a`、`x86_64`
@@ -57,7 +59,7 @@ python tools/import_textbooks.py \
   --pep-root ../wordlists/pep-english-words
 ```
 
-脚本会重建 `assets/words.db` 与 `assets/textbooks.json`，可重复执行且结果一致。替换词库后需把 `lib/db.dart` 的 `_dictVersion` 加 1（当前为 `2`），App 才会把新库复制到应用目录。
+脚本会重建 `assets/words.db` 与 `assets/textbooks.json`，可重复执行且结果一致。替换词库后需把 `lib/db.dart` 的 `_dictVersion` 加 1（当前为 `3`），App 才会把新库复制到应用目录。
 
 体积：`words.db` 约 1.6 MB（14,180 个去重词条），`textbooks.json` 约 0.8 MB。相对 Flutter APK 体积增量约 2.4 MB，可控。
 
@@ -83,6 +85,28 @@ python tools/import_textbooks.py \
 - **全局搜索**：中英文前缀/包含匹配，结果分「内置词库 / 我的词库 / 短语」三段；点击可发音、收藏、写笔记。原有出版社→年级→册→单元浏览保留不变。
 
 因在线翻译兜底，release 清单新增 `android.permission.INTERNET`；离线词库、手动导入、搜索、游戏本身仍不依赖网络。
+
+## 初中英语离线资料（v0.5）
+
+首页「初中英语资料」按年级 → 册 → 单元/课时进入，提供四个页签：
+
+- **课文**：逐句中英对照、词汇/语法批注、全文大意、难句与阅读指引。点英文单词可查内置词典并发音。
+- **重点讲解**：本课词汇、短语、句型、考点，以及单元写作句型和范文解析。
+- **语法解释**：每册语法专题和一页速查表，离线阅读与复制。
+- **课间练习**：点选即判分并显示答案、解析，统计正确率；本地保存状态仅覆盖当前页面生命周期。
+
+`assets/materials.json` 约 4.3 MB，含 3 个年级、6 册、47 课时、163 篇课文、1,504 条词汇、41 个语法专题、440 篇范文、352 条写作句型，以及 376 道课文题和 1,152 道语法专项题。导入器不访问网络；输入相同则输出稳定，可直接重跑：
+
+```bash
+pip install lxml json5
+python tools/import_materials.py \
+  --source D:/build/english-materials-src \
+  --out assets/materials.json
+```
+
+来源为 [1901151458-prog/english-materials](https://github.com/1901151458-prog/english-materials)，代码使用 MIT。自编文字使用 CC BY-NC-SA 4.0；教材转录（课文、词汇表、教材例句和部分语法原表）版权归人民教育出版社。本项目只用于个人学习、家庭辅导和教学教研，不得商业使用或把教材转录单独打包再分发。九年级下册来自网传电子版，仅供教师参考。App 资料首页也展示这些限制。
+
+允许文字长按复制，但当前不打包源站 PDF，也不提供全文导出；语法按册展示，不按课时自动拆分。
 
 ## 构建与校验
 

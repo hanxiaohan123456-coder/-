@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'book_library_page.dart';
 import 'db.dart';
 import 'games/games_page.dart';
+import 'materials_page.dart';
 import 'models.dart';
 import 'shadowing_page.dart';
 import 'textbook_catalog.dart';
@@ -30,6 +31,14 @@ class HomePage extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const BookLibraryPage())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.local_library_outlined),
+            title: const Text('初中英语资料'),
+            subtitle: const Text('课文 · 重点讲解 · 语法解释 · 课间练习'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const MaterialsHomePage())),
           ),
           ListTile(
             leading: const Icon(Icons.mic_none_outlined),
