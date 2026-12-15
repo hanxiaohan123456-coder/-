@@ -4,6 +4,7 @@ import 'games/games_page.dart';
 import 'models.dart';
 import 'textbook_catalog.dart';
 import 'tts.dart';
+import 'user_words_page.dart';
 
 // ======================= 首页：分级词库 =======================
 class HomePage extends StatelessWidget {
@@ -323,14 +324,19 @@ class SearchPage extends StatefulWidget {
 
 class _SearchPageState extends State<SearchPage> {
   List<Word> _words = [];
+  List<UserWord> _userWords = [];
   List<Phrase> _phrases = [];
+  String _lastQuery = '';
 
   Future<void> _search(String q) async {
+    _lastQuery = q;
     final w = await AppDb.searchWords(q);
+    final u = await AppDb.searchUserWords(q);
     final p = q.trim().isEmpty ? <Phrase>[] : await AppDb.phrases(q: q, limit: 30);
     if (!mounted) return;
     setState(() {
       _words = w;
+      _userWords = u;
       _phrases = p;
     });
   }
@@ -345,7 +351,17 @@ class _SearchPageState extends State<SearchPage> {
           ),
         ),
         body: ListView(children: [
+          if (_words.isNotEmpty)
+            const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Text('内置词库', style: TextStyle(fontWeight: FontWeight.bold))),
           for (final w in _words) WordTile(w),
+          if (_userWords.isNotEmpty)
+            const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Text('我的词库', style: TextStyle(fontWeight: FontWeight.bold))),
+          for (final w in _userWords)
+            UserWordTile(w, onChanged: () => _search(_lastQuery)),
           if (_phrases.isNotEmpty)
             const Padding(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 4),

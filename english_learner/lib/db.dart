@@ -25,10 +25,107 @@ class AppDb {
       await verFile.writeAsString('$_dictVersion');
     }
     _dict = await openDatabase(dictPath, readOnly: true);
-    _user = await openDatabase(join(dir, 'user.db'), version: 1, onCreate: (db, v) async {
-      await db.execute('CREATE TABLE fav(item TEXT, kind TEXT, created INTEGER, PRIMARY KEY(item, kind))');
-      await db.execute('CREATE TABLE note(item TEXT PRIMARY KEY, text TEXT, color INTEGER, mastery INTEGER)');
+    _user = await openDatabase(join(dir, 'user.db'), version: 2,
+        onCreate: (db, v) async {
+      await _createUserTables(db);
+    }, onUpgrade: (db, old, v) async {
+      // v1 只有 fav/note，升级时只补新表，不碰用户的收藏与标注
+      if (old < 2) {
+        await db.execute('''
+          CREATE TABLE IF NOT EXISTS user_words(
+            word TEXT PRIMARY KEY COLLATE NOCASE, phonetic TEXT, translation TEXT,
+            definition TEXT, source TEXT, need_translate INTEGER DEFAULT 0, created INTEGER)
+        ''');
+      }
     });
+  }
+
+  static Future<void> _createUserTables(Database db) async {
+    await db.execute('CREATE TABLE fav(item TEXT, kind TEXT, created INTEGER, PRIMARY KEY(item, kind))');
+    await db.execute('CREATE TABLE note(item TEXT PRIMARY KEY, text TEXT, color INTEGER, mastery INTEGER)');
+    await db.execute('''
+      CREATE TABLE user_words(
+        word TEXT PRIMARY KEY COLLATE NOCASE, phonetic TEXT, translation TEXT,
+        definition TEXT, source TEXT, need_translate INTEGER DEFAULT 0, created INTEGER)
+    ''');
+  }
+
+  // ---------- 用户词库（导入） ----------
+
+  /// 批量写入用户词条；已存在时只补空字段，避免重复导入冲掉已补的释义。
+  static Future<int> upsertUserWords(List<UserWord> list) async {
+    var n = 0;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final w in list) {
+      final word = w.word.trim();
+      if (word.isEmpty) continue;
+      final old = await _user.query('user_words', where: 'word=?', whereArgs: [word]);
+      final merged = UserWord(
+        word: word,
+        phonetic: w.phonetic.isNotEmpty
+            ? w.phonetic
+            : (old.isEmpty ? '' : (old.first['phonetic'] ?? '') as String),
+        translation: w.translation.isNotEmpty
+            ? w.translation
+            : (old.isEmpty ? '' : (old.first['translation'] ?? '') as String),
+        definition: w.definition.isNotEmpty
+            ? w.definition
+            : (old.isEmpty ? '' : (old.first['definition'] ?? '') as String),
+        source: w.source,
+        needTranslate: w.translation.isNotEmpty ||
+                (old.isNotEmpty &&
+                    ((old.first['translation'] ?? '') as String).isNotEmpty)
+            ? false
+            : true,
+        created: old.isEmpty
+            ? now
+            : (old.first['created'] as int?) ?? now,
+      );
+      await _user.insert('user_words', merged.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      n++;
+    }
+    return n;
+  }
+
+  static Future<List<UserWord>> userWords() async {
+    final r = await _user.query('user_words', orderBy: 'created DESC, word');
+    return r.map(UserWord.fromMap).toList();
+  }
+
+  static Future<List<UserWord>> searchUserWords(String q) async {
+    q = q.trim();
+    if (q.isEmpty) return [];
+    final r = await _user.query('user_words',
+        where: 'word LIKE ? OR translation LIKE ?',
+        whereArgs: ['%$q%', '%$q%'],
+        orderBy: 'word', limit: 100);
+    return r.map(UserWord.fromMap).toList();
+  }
+
+  static Future<void> deleteUserWord(String word) async {
+    await _user.delete('user_words', where: 'word=?', whereArgs: [word]);
+  }
+
+  static Future<void> updateUserWord(UserWord w) async {
+    await _user.update('user_words', w.toMap(), where: 'word=?', whereArgs: [w.word]);
+  }
+
+  /// 用内置词库离线补释；返回是否找到非空释义。
+  static Future<String?> builtInTranslation(String word) async {
+    final r = await _dict.query('words',
+        columns: ['translation', 'phonetic'], where: 'word=?', whereArgs: [word], limit: 1);
+    if (r.isEmpty) return null;
+    final tr = (r.first['translation'] ?? '') as String;
+    return tr.trim().isEmpty ? null : tr;
+  }
+
+  static Future<String?> builtInPhonetic(String word) async {
+    final r = await _dict.query('words',
+        columns: ['phonetic'], where: 'word=?', whereArgs: [word], limit: 1);
+    if (r.isEmpty) return null;
+    final p = (r.first['phonetic'] ?? '') as String;
+    return p.trim().isEmpty ? null : p;
   }
 
   // ---------- 词典 ----------
@@ -127,7 +224,20 @@ class AppDb {
     final out = <Word>[];
     for (final row in f) {
       final r = await _dict.query('words', where: 'word=?', whereArgs: [row['item']], limit: 1);
-      if (r.isNotEmpty) out.add(Word.fromMap(r.first));
+      if (r.isNotEmpty) {
+        out.add(Word.fromMap(r.first));
+      } else {
+        final u = await _user.query('user_words', where: 'word=?', whereArgs: [row['item']], limit: 1);
+        if (u.isNotEmpty) {
+          final w = UserWord.fromMap(u.first);
+          out.add(Word(
+              word: w.word,
+              phonetic: w.phonetic,
+              translation: w.translation,
+              definition: w.definition,
+              tags: w.needTranslate ? '待翻译' : ''));
+        }
+      }
     }
     return out;
   }

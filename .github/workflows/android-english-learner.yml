@@ -81,16 +81,16 @@ jobs:
           "$BUILD_TOOLS/zipalign" -c 4 "$APK"
           python3 -m zipfile -t "$APK"
           mkdir -p dist
-          cp "$APK" dist/english-learner-v0.2.0.apk
+          cp "$APK" dist/english-learner-v0.3.0.apk
           cd dist
-          sha256sum english-learner-v0.2.0.apk > english-learner-v0.2.0.apk.sha256
+          sha256sum english-learner-v0.3.0.apk > english-learner-v0.3.0.apk.sha256
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: english-learner-android-apk
           path: |
-            english_learner/dist/english-learner-v0.2.0.apk
-            english_learner/dist/english-learner-v0.2.0.apk.sha256
+            english_learner/dist/english-learner-v0.3.0.apk
+            english_learner/dist/english-learner-v0.3.0.apk.sha256
           if-no-files-found: error
           retention-days: 30

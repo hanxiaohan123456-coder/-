@@ -42,6 +42,63 @@ class Word {
   String get firstMeaning => translation.split('\n').first;
 }
 
+/// 用户手动导入的词条，存于 user.db，与只读内置词库隔离。
+class UserWord {
+  final String word, phonetic, translation, definition, source;
+  final bool needTranslate;
+  final int created;
+
+  const UserWord({
+    required this.word,
+    this.phonetic = '',
+    this.translation = '',
+    this.definition = '',
+    this.source = '手动导入',
+    this.needTranslate = false,
+    this.created = 0,
+  });
+
+  factory UserWord.fromMap(Map<String, Object?> m) => UserWord(
+        word: m['word'] as String,
+        phonetic: (m['phonetic'] ?? '') as String,
+        translation: (m['translation'] ?? '') as String,
+        definition: (m['definition'] ?? '') as String,
+        source: (m['source'] ?? '') as String,
+        needTranslate: (m['need_translate'] as int?) == 1,
+        created: (m['created'] as int?) ?? 0,
+      );
+
+  Map<String, Object?> toMap() => {
+        'word': word,
+        'phonetic': phonetic,
+        'translation': translation,
+        'definition': definition,
+        'source': source,
+        'need_translate': needTranslate ? 1 : 0,
+        'created': created,
+      };
+
+  String get firstMeaning => translation.isEmpty
+      ? (needTranslate ? '待翻译' : '无释义')
+      : translation.split('\n').first;
+
+  UserWord copyWith({
+    String? phonetic,
+    String? translation,
+    String? definition,
+    String? source,
+    bool? needTranslate,
+  }) => UserWord(
+        word: word,
+        phonetic: phonetic ?? this.phonetic,
+        translation: translation ?? this.translation,
+        definition: definition ?? this.definition,
+        source: source ?? this.source,
+        needTranslate: needTranslate ?? this.needTranslate,
+        created: created,
+      );
+}
+
 class Phrase {
   final String phrase, translation, tags;
   Phrase({required this.phrase, this.translation = '', this.tags = ''});

@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 仅用于用户主动触发的在线翻译兜底；离线词库与手动导入不需要网络 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="晓寒词典"
         android:name="${applicationName}"

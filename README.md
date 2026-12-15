@@ -11,6 +11,9 @@
 | `english_learner/assets/textbooks.json` | 教材目录：出版社 → 年级 → 册 → 单元 → 单词 |
 | `english_learner/tools/import_textbooks.py` | 可重复执行的教材词库导入脚本 |
 | `english_learner/tools/build_db.py` | 原有示例/ECDICT 建库脚本 |
+| `english_learner/lib/importers.dart` / `user_words_page.dart` | 手动导入词表、用户词库页面 |
+| `english_learner/lib/translate_service.dart` | 免费无密钥在线翻译兜底（可注入 client） |
+| `english_learner/assets/icon/app_icon.jpg` | Android 启动图标原图（「晓寒 词典」书本山水图） |
 | `releases/english-learner-v0.1.0.apk` | v0.1.0 已签名 release APK（历史版本） |
 | `.github/workflows/android-english-learner.yml` | push / PR / 手动触发时测试、构建、校验并上传 APK |
 | `xiaohan_duoyun.zip`、`.github/workflows/manual.yml`、`english_learner.zip` | 仓库原有内容，保持不变 |
@@ -18,15 +21,15 @@
 ## 直接安装
 
 - 历史版本 APK：[`releases/english-learner-v0.1.0.apk`](releases/english-learner-v0.1.0.apk)
-- v0.2.0 由 GitHub Actions 构建，push 后在 Actions 运行的 **Artifacts** 中下载 `english-learner-android-apk`（文件名 `english-learner-v0.2.0.apk`）。
+- v0.3.0 由 GitHub Actions 构建，push 后在 Actions 运行的 **Artifacts** 中下载 `english-learner-android-apk`（文件名 `english-learner-v0.3.0.apk`）。
 
 ```bash
 adb install -r releases/english-learner-v0.1.0.apk
 ```
 
-应用信息（v0.2.0）：
+应用信息（v0.3.0）：
 
-- 应用名称：**晓寒词典**；包名：`com.xiaohan.english_learner`；版本：`0.2.0`（`versionCode=2`）
+- 应用名称：**晓寒词典**；包名：`com.xiaohan.english_learner`；版本：`0.3.0`（`versionCode=3`）
 - 启动 Activity：`com.xiaohan.english_learner.MainActivity`
 - `minSdk` / `targetSdk` / `compileSdk`：`24` / `36` / `36`
 - 原生 ABI：`arm64-v8a`、`armeabi-v7a`、`x86_64`
@@ -65,6 +68,22 @@ python tools/import_textbooks.py \
 - PEP：20 册 / 128 单元（小学 8 册 40 单元、初中 5 册 52 单元、高中 7 册 36 单元）
 - 分级标签计数：primary 4,009 / zk 6,211 / gk 10,363 / cet4 5 / cet6 4 / ky 5 / toefl 3 / ielts 1
 
+## 手动导入、翻译与搜索（v0.3）
+
+底部导航新增「我的词库」：
+
+- **手动输入**：一行一个词，支持 `apple`、`book,书`（逗号/制表符/中文逗号均可）。
+- **导入文件**：`file_picker` 选择 `txt / csv / json`；CSV 识别 `word/en/english/单词` 与 `translation/zh/中文/释义` 表头，也支持无表头两列。
+- **导入词表 JSON**：本 App「导出」按钮生成 `xiaohan-wordlist-v1` 格式，可直接再导入；也兼容 `{"words":[{"en":"book","zh":"书"}]}` 或纯字符串数组。格式示例：
+  ```json
+  {"format":"xiaohan-wordlist-v1","name":"我的词表","words":[{"word":"apple","phonetic":"ˈæpl","translation":"苹果"}]}
+  ```
+- 导入数据只写入应用私有的 `user.db`（新表 `user_words`），**不修改只读的 `assets/words.db`**；可查看、删除、编辑释义、导出。原有收藏/标注表不受影响。
+- **翻译补全**：先用内置词库按单词离线匹配补齐音标与释义；匹配不到时走免费无密钥的 MyMemory 文本接口（`api.mymemory.translated.net`，不上传图片、不需要任何 API Key）。网络失败或额度用尽时保留原文并标记「待翻译」，可手动补写。未填密钥也能用全部功能。
+- **全局搜索**：中英文前缀/包含匹配，结果分「内置词库 / 我的词库 / 短语」三段；点击可发音、收藏、写笔记。原有出版社→年级→册→单元浏览保留不变。
+
+因在线翻译兜底，release 清单新增 `android.permission.INTERNET`；离线词库、手动导入、搜索、游戏本身仍不依赖网络。
+
 ## 构建与校验
 
 ```bash
@@ -75,7 +94,7 @@ flutter test
 flutter build apk --release
 ```
 
-`flutter test` 含新增的 `test/textbook_catalog_test.dart`，覆盖按出版社/年级/单元查询、跨单元/跨出版社多归属，以及对生成库的结构校验。
+`flutter test` 含 `test/textbook_catalog_test.dart`（出版社/年级/单元查询与多归属）、`test/importers_test.dart`（文本/CSV/JSON 解析与导出往返）、`test/translate_service_test.dart`（签名接口用可注入 mock client 覆盖成功、错误与实体解码）。
 
 ## 实际构建环境
 
@@ -89,7 +108,8 @@ flutter build apk --release
 
 - kksy-s 的 xlsx 只有 `单词/英音/美音/释义`（少部分为两列无表头、无音标），**没有单元信息**，因此该来源每册统一为「全书」单元；只有 PEP 来源有真实单元划分。
 - 「人教版」与「人教版PEP」在目录中并列，前者来自 kksy-s，后者来自 pep-english-words，避免不同来源的同名册互相覆盖。
-- 发音依赖手机已安装的英文系统 TTS 引擎；无英文语音数据的设备无法发音，但词库、搜索、收藏、标注和游戏不依赖网络。
-- 启动图标沿用 Flutter 模板默认图标。
+- 发音依赖手机已安装的英文系统 TTS 引擎；无英文语音数据的设备无法发音。
+- 在线翻译依赖网络与 MyMemory 免费额度；无网络时只会离线匹配，未匹配词标记「待翻译」。xlsx / docx 文件暂不支持直接导入，需先另存为 CSV UTF-8 或 TXT。
+- Android 启动图标已替换为用户提供的原图，原图见 `english_learner/assets/icon/app_icon.jpg`；各密度 mipmap 已更新，工程无 adaptive icon 配置，无需额外前景/背景。
 - 本机未连接真机；APK 通过静态包信息、签名、对齐、ZIP 校验与资源哈希验证。
 - Windows 下 AGP 9 拒绝含非 ASCII 字符的项目路径，本地构建需将仓库检出到纯 ASCII 路径（CI 不受影响）。
