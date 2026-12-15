@@ -12,14 +12,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2.24.0
         with:
           flutter-version: '3.50.3'
           channel: stable
@@ -41,7 +41,7 @@ jobs:
           "$BUILD_TOOLS/zipalign" -c 4 "$APK"
           python3 -m zipfile -t "$APK"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: xiaohan-dictionary-apk
           path: build/app/outputs/flutter-apk/app-release.apk
