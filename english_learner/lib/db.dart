@@ -8,7 +8,7 @@ import 'models.dart';
 class AppDb {
   static late Database _dict; // 词典库（只读，随 App 发布）
   static late Database _user; // 用户库（收藏、标注，词典更新不会丢）
-  static const _dictVersion = 1; // 替换 assets/words.db 后把它 +1
+  static const _dictVersion = 2; // 替换 assets/words.db 后把它 +1
   static final favVersion = ValueNotifier<int>(0);
 
   static Future<void> init() async {
@@ -46,6 +46,30 @@ class AppDb {
         where: _levelWhere, whereArgs: ['% $level %'],
         orderBy: _order, limit: limit, offset: offset);
     return r.map(Word.fromMap).toList();
+  }
+
+  /// 教材单元用一批单词名取回词条。按传入顺序返回，SQLite 变量数分块查询。
+  static Future<List<Word>> wordsByNames(List<String> names) async {
+    if (names.isEmpty) return [];
+    final found = <String, Word>{};
+    const step = 400;
+    for (var i = 0; i < names.length; i += step) {
+      final end = i + step > names.length ? names.length : i + step;
+      final chunk = names.sublist(i, end);
+      final marks = List.filled(chunk.length, '?').join(',');
+      final r = await _dict.query('words',
+          where: 'word IN ($marks)', whereArgs: chunk);
+      for (final row in r) {
+        final w = Word.fromMap(row);
+        found[w.word.toLowerCase()] = w;
+      }
+    }
+    final out = <Word>[];
+    for (final n in names) {
+      final w = found[n.toLowerCase()];
+      if (w != null) out.add(w);
+    }
+    return out;
   }
 
   static Future<List<Word>> searchWords(String q) async {

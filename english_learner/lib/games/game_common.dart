@@ -22,6 +22,13 @@ class GamePool {
     return GamePool(w);
   }
 
+  /// 直接用指定词表开局（教材单元）。
+  static Future<GamePool> fromNames(List<String> names) async {
+    var w = await AppDb.wordsByNames(names);
+    if (w.length < 6) w = await AppDb.randomWords('', 300); // 词太少就用全部词库兜底
+    return GamePool(w);
+  }
+
   Question question(int options) {
     final answer = words[_rnd.nextInt(words.length)];
     final others = words

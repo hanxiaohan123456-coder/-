@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'db.dart';
+import 'games/games_page.dart';
 import 'models.dart';
+import 'textbook_catalog.dart';
 import 'tts.dart';
 
 // ======================= 首页：分级词库 =======================
@@ -10,6 +12,15 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('晓寒词典')),
         body: ListView(children: [
+          ListTile(
+            leading: const Icon(Icons.school_outlined),
+            title: const Text('教材词库（按出版社）'),
+            subtitle: const Text('出版社 → 年级 → 册 → 单元'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const TextbookPage())),
+          ),
+          const Divider(height: 1),
           for (final l in levels)
             FutureBuilder<int>(
               future: AppDb.countByLevel(l.key),
@@ -28,6 +39,209 @@ class HomePage extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const PhraseListPage())),
+          ),
+        ]),
+      );
+}
+
+// ======================= 教材词库：四级级联选择 =======================
+class TextbookPage extends StatefulWidget {
+  const TextbookPage({super.key});
+  @override
+  State<TextbookPage> createState() => _TextbookPageState();
+}
+
+class _TextbookPageState extends State<TextbookPage> {
+  Future<TextbookCatalog>? _future;
+  String? _pub, _grade, _vol;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = TextbookCatalog.load();
+  }
+
+  List<DropdownMenuItem<String>> _items(Iterable<String> ids, Iterable<String> labels) => [
+        for (var i = 0; i < ids.length; i++)
+          DropdownMenuItem(value: ids.elementAt(i), child: Text(labels.elementAt(i))),
+      ];
+
+  Widget _dropdown(String label, String? value, List<DropdownMenuItem<String>> items,
+      void Function(String?) onChanged) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Row(children: [
+        SizedBox(width: 56, child: Text(label, style: const TextStyle(color: Colors.grey))),
+        Expanded(
+          child: DropdownButtonFormField<String>(
+            isExpanded: true,
+            value: value,
+            hint: const Text('请选择'),
+            items: items,
+            onChanged: items.isEmpty ? null : onChanged,
+          ),
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('教材词库')),
+        body: FutureBuilder<TextbookCatalog>(
+          future: _future,
+          builder: (context, snap) {
+            if (snap.hasError) {
+              return Center(
+                  child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text('教材词库加载失败，请回到分级词库查看。\n${snap.error}',
+                    textAlign: TextAlign.center),
+              ));
+            }
+            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            final cat = snap.data!;
+            if (cat.publishers.isEmpty) {
+              return const Center(child: Text('暂无教材数据，请回到分级词库查看。'));
+            }
+            _pub ??= cat.publishers.first.id;
+            final grades = cat.gradesOf(_pub!);
+            if (_grade == null || grades.every((g) => g.id != _grade)) {
+              _grade = grades.isEmpty ? null : grades.first.id;
+            }
+            final vols = _grade == null ? <TextbookVolume>[] : cat.volumesOf(_pub!, _grade!);
+            if (_vol == null || vols.every((v) => v.id != _vol)) {
+              _vol = vols.isEmpty ? null : vols.first.id;
+            }
+            final units = _vol == null ? <TextbookUnit>[] : cat.unitsOf(_pub!, _grade!, _vol!);
+
+            return ListView(children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+                child: Text('选择教材', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+              _dropdown('出版社', _pub,
+                  _items(cat.publishers.map((p) => p.id), cat.publishers.map((p) => p.name)),
+                  (v) => setState(() {
+                        _pub = v;
+                        _grade = null;
+                        _vol = null;
+                      })),
+              _dropdown('年级', _grade,
+                  _items(grades.map((g) => g.id), grades.map((g) => g.label)),
+                  (v) => setState(() {
+                        _grade = v;
+                        _vol = null;
+                      })),
+              _dropdown('册', _vol, _items(vols.map((v) => v.id), vols.map((v) => v.label)),
+                  (v) => setState(() => _vol = v)),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Text('单元', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              if (units.isEmpty)
+                const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('该册暂无单元数据', style: TextStyle(color: Colors.grey))),
+              for (final u in units)
+                ListTile(
+                  leading: const Icon(Icons.bookmark_border),
+                  title: Text(u.label),
+                  subtitle: Text('${u.words.length} 词'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => UnitWordListPage(
+                                unit: u,
+                                title: '${cat.publishers.firstWhere((p) => p.id == _pub).name} · '
+                                    '${grades.firstWhere((g) => g.id == _grade).label} · '
+                                    '${vols.firstWhere((v) => v.id == _vol).label} · ${u.label}',
+                              ))),
+                ),
+            ]);
+          },
+        ),
+      );
+}
+
+// ======================= 单元词表（搜索 + 进游戏） =======================
+class UnitWordListPage extends StatefulWidget {
+  final TextbookUnit unit;
+  final String title;
+  const UnitWordListPage({super.key, required this.unit, required this.title});
+  @override
+  State<UnitWordListPage> createState() => _UnitWordListPageState();
+}
+
+class _UnitWordListPageState extends State<UnitWordListPage> {
+  List<Word> _all = [];
+  String _query = '';
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    AppDb.wordsByNames(widget.unit.words).then((w) {
+      if (!mounted) return;
+      setState(() {
+        _all = w;
+        _loading = false;
+      });
+    });
+  }
+
+  List<Word> get _shown {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return _all;
+    return _all
+        .where((w) =>
+            w.word.toLowerCase().contains(q) || w.translation.toLowerCase().contains(q))
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: Text(widget.title, style: const TextStyle(fontSize: 16)),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.sports_esports_outlined),
+              tooltip: '用本单元单词玩游戏',
+              onPressed: _all.isEmpty
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => GamesPage(
+                                unitNames: widget.unit.words,
+                                unitLabel: widget.title,
+                              ))),
+            ),
+          ],
+        ),
+        body: Column(children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: '在本单元中搜索（${widget.unit.words.length} 词）',
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+                isDense: true,
+              ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _shown.isEmpty
+                    ? const Center(child: Text('没有匹配的单词'))
+                    : ListView.builder(
+                        itemCount: _shown.length,
+                        itemBuilder: (c, i) => WordTile(_shown[i]),
+                      ),
           ),
         ]),
       );
